@@ -32,6 +32,10 @@
 !/docs/
 /docs/*
 !/docs/screenshots/
+!/docs/topics/
+!/docs/manual/
+/docs/manual/*
+!/docs/manual/README.md
 !/docs/fdroid/
 
 # Store metadata. F-Droid reads this tree out of the source at the tagged commit,
