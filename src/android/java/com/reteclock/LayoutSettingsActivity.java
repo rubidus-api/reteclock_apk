@@ -441,10 +441,20 @@ public final class LayoutSettingsActivity extends WebActivity {
                 .setPositiveButton(R.string.layout_delete, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
+                        String gone = book.get(landscape, index).name;
                         LayoutSkins.forget(LayoutSettingsActivity.this,
                                 book.get(landscape, index));
                         Settings.setLayouts(LayoutSettingsActivity.this,
                                 book.remove(landscape, index));
+                        // Its rows go with it, as a rename takes them along: a list naming a
+                        // layout that is gone is refused by the web form and by an import
+                        // (RFC-0019, finding 2).
+                        Settings.setSlides(LayoutSettingsActivity.this,
+                                Settings.slides(LayoutSettingsActivity.this)
+                                        .without(landscape, gone));
+                        Settings.setSwipe(LayoutSettingsActivity.this,
+                                Settings.swipe(LayoutSettingsActivity.this)
+                                        .without(landscape, gone));
                         refresh();
                     }
                 })

@@ -171,8 +171,12 @@ final class PreparedImages {
      * Makes sure every image in the pool has a current prepared file, and that nothing else is
      * left in the directory. Slow — it decodes everything that has changed — so it belongs on a
      * worker thread. Returns how many were baked.
+     *
+     * One at a time, class-wide: the settings screen and the web administrator both bake into
+     * this folder, and two passes at once delete each other's temporary files (RFC-0019,
+     * finding 10). The quality trial bakes into the cache folder instead and takes no part.
      */
-    static int prepareAll(Context context) {
+    static synchronized int prepareAll(Context context) {
         int edge = screenEdge(context);
         // The step the user has earned. It decides the size, the budget and the storage, and it is
         // in the pack's name — so baking at one step and naming at another would be a file that

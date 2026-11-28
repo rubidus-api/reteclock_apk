@@ -36,6 +36,7 @@
     <string name="carry_export_text">Write a settings file (.txt)…</string>
     <string name="carry_export_files">With the files themselves (.zip)</string>
     <string name="carry_export_zip">Write a package (.zip)…</string>
+    <string name="carry_working">Working… a large package takes a while on an older phone.</string>
     <string name="carry_import">IMPORT</string>
     <string name="carry_import_note">Choose a file and it is read first, not applied: you see what is in it and tick what to bring in. A zip made here, a zip you built by hand, or a bare settings.ini all work.</string>
     <string name="carry_import_pick">Choose a file…</string>

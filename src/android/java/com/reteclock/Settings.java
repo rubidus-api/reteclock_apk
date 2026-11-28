@@ -285,6 +285,9 @@ public final class Settings {
         out.put(KEY_STAY_UNLOCKED, Boolean.valueOf(stayUnlocked(context)));
         out.put(KEY_DIRECT_START, Boolean.valueOf(directStart(context)));
         out.put(KEY_SHOW_SECONDS, Boolean.valueOf(showSeconds(context)));
+        // Both were importable and editable on the web but never written (RFC-0019, finding 9).
+        out.put(KEY_SAFE_AREA, Boolean.valueOf(safeArea(context)));
+        out.put(KEY_EDITOR_BACKGROUND, Boolean.valueOf(editorBackground(context)));
         out.put(KEY_DATE_STYLE, Integer.valueOf(dateStyle(context)));
         out.put(KEY_QUOTE_ON, Boolean.valueOf(quoteOn(context)));
         out.put(KEY_TIME_ONLY, Boolean.valueOf(timeOnly(context)));
@@ -301,8 +304,10 @@ public final class Settings {
         out.put(KEY_SPOKEN_NAMES_ON, Boolean.valueOf(spokenNamesOn(context)));
         out.put(KEY_TIME_PERCENT_WIDE, Integer.valueOf(timePercent(context, KEY_TIME_PERCENT_WIDE)));
         out.put(KEY_TIME_PERCENT_TALL, Integer.valueOf(timePercent(context, KEY_TIME_PERCENT_TALL)));
-        out.put(KEY_TEXT_COLOR, Integer.valueOf(color(context, KEY_TEXT_COLOR)));
-        out.put(KEY_BACKGROUND_COLOR, Integer.valueOf(color(context, KEY_BACKGROUND_COLOR)));
+        // The colours chosen, not the theme's pair in force: a file or a web form that wrote the
+        // theme's black and white back would replace the choice it stands in for (RFC-0019, 5).
+        out.put(KEY_TEXT_COLOR, Integer.valueOf(chosenColor(context, KEY_TEXT_COLOR)));
+        out.put(KEY_BACKGROUND_COLOR, Integer.valueOf(chosenColor(context, KEY_BACKGROUND_COLOR)));
         out.put(KEY_NOON_STYLE, Integer.valueOf(noonStyle(context)));
         out.put(KEY_MIDNIGHT_STYLE, Integer.valueOf(midnightStyle(context)));
         out.put(KEY_MARKERS, markers(context).text());
@@ -1688,6 +1693,20 @@ public final class Settings {
 
     public static void markRunLogged(Context context, String stamp) {
         prefs(context).edit().putString(KEY_RUN_LOGGED, stamp).commit();
+    }
+
+    /**
+     * The effects the setters carry, for a batch that was written without them: the web form and
+     * an import (RFC-0019, finding 8). {@code stored} is what the batch wrote.
+     */
+    public static void applyEffects(Context context, java.util.Map<String, String> stored) {
+        if (com.reteclock.core.SettingEffects.forgetsRun(stored)) {
+            forgetRun(context);
+        }
+        if (com.reteclock.core.SettingEffects.dropsSleepPress(stored)) {
+            prefs(context).edit()
+                    .putInt(KEY_SLEEP_PRESS, com.reteclock.core.SleepMode.PRESS_NONE).commit();
+        }
     }
 
     public static void forgetRun(Context context) {

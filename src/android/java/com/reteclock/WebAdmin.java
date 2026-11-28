@@ -259,7 +259,11 @@ final class WebAdmin {
         if(path.equals("/settings"))return ui(new Task<WebServer.Response>(){public WebServer.Response run()throws Exception{if(!r.active())throw new IOException("Request expired or server stopped");
             String revision=form.remove("revision");if(!String.valueOf(REVISION.get()).equals(revision))return WebServer.Response.text(409,"Settings changed; reload before saving");
             String sources=form.remove("layout_sources");
-            Map<String,String> valid=WebSettings.validate(form,false);Map<String,String> merged=current();merged.putAll(valid);WebSettings.dependencies(merged);capabilities(valid);
+            Map<String,String> valid=WebSettings.validate(form,false);
+            // A layout taken off a shelf takes its timed and swipe rows with it, as on the device (RFC-0019, 2).
+            if(valid.containsKey("layouts"))pruneLists(valid);
+            Map<String,String> before=current(),merged=new TreeMap<String,String>(before);merged.putAll(valid);WebSettings.dependencies(merged,valid.keySet());capabilities(valid);
+            Map<String,String> changed=new HashMap<String,String>();for(Map.Entry<String,String> e:valid.entrySet())if(!e.getValue().equals(before.get(e.getKey())))changed.put(e.getKey(),e.getValue());
             SharedPreferences.Editor edit=Settings.edit(app);
             for(Map.Entry<String,String> e:valid.entrySet()){WebSettings.Field f=WebSettings.field(e.getKey());if(f.kind=='b')edit.putBoolean(e.getKey(),e.getValue().equals("true"));else if(f.kind=='i')edit.putInt(e.getKey(),Integer.parseInt(e.getValue()));else edit.putString(e.getKey(),e.getValue());}
             if(valid.containsKey("sun_method")){
@@ -275,6 +279,7 @@ final class WebAdmin {
                 } catch(Exception failure){WebImports.recover(app);throw new Refused("The layout or its pictures could not be saved.");}
                 LayoutSkins.sweep(app,Settings.layouts(app));
             }else if(!edit.commit())throw new IOException("Cannot save settings");
+            Settings.applyEffects(app,changed);
             if(valid.containsKey("wake_on"))WakeBells.setSwitch(app,valid.get("wake_on").equals("true"));else WakeBells.reconcile(app);
             if(valid.containsKey("pool_background")||valid.containsKey("pool_text")||valid.containsKey("image_quality"))preparePictures();
             refresh();return WebServer.Response.text(200,"Saved "+valid.size()+" settings; ignored "+(form.size()-valid.size())+" fields");
@@ -302,6 +307,20 @@ final class WebAdmin {
         return WebServer.Response.text(400,"Unknown action");
     }
     private static void refresh(){for(Object host:new ArrayList<Object>(HOSTS)){if(host instanceof WebActivity)((WebActivity)host).webSettingsChanged();else if(host instanceof ClockDreamService)((ClockDreamService)host).webSettingsChanged();}}
+    /** Rows of the timed and swipe lists that name a layout the new shelves no longer hold. */
+    private static void pruneLists(Map<String,String> valid){
+        LayoutBook book=LayoutBook.parse(valid.get("layouts"));
+        LayoutSlides slides=valid.containsKey("layout_slides")?LayoutSlides.parse(valid.get("layout_slides")):Settings.slides(app);
+        LayoutSwipe swipe=valid.containsKey("layout_swipe")?LayoutSwipe.parse(valid.get("layout_swipe")):Settings.swipe(app);
+        String slidesBefore=slides.text(),swipeBefore=swipe.text();
+        for(boolean sideways:new boolean[]{false,true}){
+            Set<String> shelf=new HashSet<String>();for(int i=0;i<book.size(sideways);i++)shelf.add(book.get(sideways,i).name);
+            for(LayoutSlides.Slide row:slides.rows(sideways))if(!shelf.contains(row.layout))slides=slides.without(sideways,row.layout);
+            for(String row:swipe.rows(sideways))if(!shelf.contains(row))swipe=swipe.without(sideways,row);
+        }
+        if(!slides.text().equals(slidesBefore))valid.put("layout_slides",slides.text());
+        if(!swipe.text().equals(swipeBefore))valid.put("layout_swipe",swipe.text());
+    }
     private static void preparePictures(){CONTROL.execute(new Runnable(){public void run(){PreparedImages.prepareAll(app);MAIN.post(new Runnable(){public void run(){refresh();}});}});}
     private static void requireSound(String name)throws IOException{if(!name.isEmpty()&&Settings.sounds(app).file(name)==null)throw new IOException("Sound is unavailable");}
     private static void capabilities(Map<String,String> values)throws IOException {

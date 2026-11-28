@@ -85,7 +85,16 @@ public final class WebSettings {
         if(f.min>Integer.MIN_VALUE||f.max<Integer.MAX_VALUE)return " (use "+f.min+" to "+f.max+")";
         return "";
     }
-    public static void dependencies(Map<String,String> v) {
+    /** Every value checked, as when the whole state arrives at once. */
+    public static void dependencies(Map<String,String> v) { dependencies(v,v.keySet()); }
+    /**
+     * Checks the values in force after a batch, {@code incoming} naming what the batch carried.
+     *
+     * A timed or swipe row naming a missing layout is refused only when the batch carries that
+     * list: a row an earlier version left behind when its layout was deleted is skipped by the
+     * clock as unplayable, and must not stop every later save or import (RFC-0019, finding 2).
+     */
+    public static void dependencies(Map<String,String> v,java.util.Set<String> incoming) {
         if(v.containsKey("timer_log_floor_mb")&&v.containsKey("timer_log_ceiling_mb")
                 && number(v.get("timer_log_floor_mb"),1,99)>=number(v.get("timer_log_ceiling_mb"),2,100))
             throw new IllegalArgumentException("Log floor must be below ceiling");
@@ -93,7 +102,7 @@ public final class WebSettings {
             int size=TimerPresets.parse(v.get("timer_presets")).size();
             if(size>0 && number(v.get("timer_chosen"),0,99)>=size) throw new IllegalArgumentException("Choose an existing timer preset");
         }
-        if(v.containsKey("layouts")&&v.containsKey("layout_slides")) {
+        if(incoming.contains("layout_slides")&&v.containsKey("layouts")&&v.containsKey("layout_slides")) {
             LayoutBook book=LayoutBook.parse(v.get("layouts"));
             for(String line:v.get("layout_slides").split("\n")) if(line.startsWith("P|")||line.startsWith("L|")) {
                 String[] p=line.split("\\|",-1);
@@ -101,7 +110,7 @@ public final class WebSettings {
                 if(!exists) throw new IllegalArgumentException("Slide names an unavailable layout");
             }
         }
-        if(v.containsKey("layouts")&&v.containsKey("layout_swipe")) {
+        if(incoming.contains("layout_swipe")&&v.containsKey("layouts")&&v.containsKey("layout_swipe")) {
             LayoutBook book=LayoutBook.parse(v.get("layouts"));
             for(String line:v.get("layout_swipe").split("\n")) if(line.startsWith("P|")||line.startsWith("L|")) {
                 boolean sideways=line.startsWith("L");String name=line.substring(2);

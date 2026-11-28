@@ -162,6 +162,21 @@ public final class LayoutSlides {
         return changed ? with(sideways, rows) : this;
     }
 
+    /**
+     * The list without the rows naming a layout that is being deleted (RFC-0019, finding 2). The
+     * rows would only be skipped as unplayable, but a list naming a layout that is gone is refused
+     * by the web form and by an import that carries it, so it is not left behind.
+     */
+    public LayoutSlides without(boolean sideways, String layout) {
+        List<Slide> rows = new ArrayList<Slide>();
+        for (Slide row : rows(sideways)) {
+            if (!row.layout.equals(layout)) {
+                rows.add(row);
+            }
+        }
+        return rows.size() == rows(sideways).size() ? this : with(sideways, rows);
+    }
+
     // ---- what is in force -----------------------------------------------------------------------
 
     /** The slide in force at this instant, or null when slides are off or nothing is playable. */

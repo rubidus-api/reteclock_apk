@@ -110,6 +110,12 @@ public final class LayoutSwipe {
         return with(sideways, rows);
     }
 
+    /** The list without a layout that is being deleted (RFC-0019, finding 2). */
+    public LayoutSwipe without(boolean sideways, String layout) {
+        List<String> rows = new ArrayList<String>(rows(sideways));
+        return rows.removeAll(Collections.singleton(layout)) ? with(sideways, rows) : this;
+    }
+
     // ---- where a swipe lands --------------------------------------------------------------------
 
     /**

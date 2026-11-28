@@ -251,6 +251,20 @@ public final class SettingsIni {
 
     public static String decodeValue(String value) { return unescape(value); }
 
+    /**
+     * The sections an import starts with ticked: each that carries a setting, and the clock's when
+     * the package carries layouts, which ride in it (RFC-0019, finding 11).
+     */
+    public static java.util.Set<String> preselected(Reading reading, int layouts) {
+        java.util.Set<String> out = new java.util.LinkedHashSet<String>();
+        for (int i = 0; i < SECTIONS.length; i++) {
+            if (reading.countIn(SECTIONS[i]) > 0 || (layouts > 0 && "clock".equals(SECTIONS[i]))) {
+                out.add(SECTIONS[i]);
+            }
+        }
+        return out;
+    }
+
     /** Whether a setting is worth carrying to another phone. */
     public static boolean isPortable(String key) {
         return !isLocalOnly(key) && sectionOf(key) != null;
@@ -511,9 +525,21 @@ public final class SettingsIni {
     /** A value is one line, so the characters that would end it are written as escapes. */
     public static String escape(String value) {
         StringBuilder out = new StringBuilder(value.length());
+        // A space at either edge is written \s, because reading a line trims it (RFC-0019,
+        // finding 15). Inside the value it is written as itself, as it always was.
+        int first = 0;
+        while (first < value.length() && value.charAt(first) == ' ') {
+            first++;
+        }
+        int last = value.length();
+        while (last > first && value.charAt(last - 1) == ' ') {
+            last--;
+        }
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
-            if (c == '\\') {
+            if (c == ' ' && (i < first || i >= last)) {
+                out.append("\\s");
+            } else if (c == '\\') {
                 out.append("\\\\");
             } else if (c == '\t') {
                 out.append("\\t");
@@ -549,6 +575,8 @@ public final class SettingsIni {
                 out.append('\r');
             } else if (next == '\\') {
                 out.append('\\');
+            } else if (next == 's') {
+                out.append(' ');
             } else {
                 out.append('\\').append(next);
             }

@@ -160,8 +160,6 @@ public class SettingsActivity extends WebActivity {
     private LinearLayout fieldSection;
     /** Rebuilt in place whenever the image pool or the roles change. */
     private LinearLayout imageSection;
-    /** The arrangement waiting for the system to say where to put it. */
-    private String pendingExport;
     /** The worker that bakes the images, and whether another pass was asked for while it ran. */
     private final Object bakeLock = new Object();
     private Thread baker;
@@ -190,9 +188,58 @@ public class SettingsActivity extends WebActivity {
     private final boolean[] importFiles = SettingsPackage.allKinds();
     /** The file that was chosen, read but not yet applied. */
     private SettingsPackage.Preview pendingImport;
+    /** Slow work, one job at a time, off the main thread (RFC-0019, finding 7). */
+    private final SettingsWork work = new SettingsWork(this);
+
     @Override protected void onDestroy() {
-        if (pendingImport != null) WebImports.remove(pendingImport.work);
+        work.detach();
+        // A rotation hands the preview to the next instance; only a screen that is really going
+        // throws its staged files away (RFC-0019, finding 6).
+        if (pendingImport != null && isFinishing()) WebImports.remove(pendingImport.work);
         super.onDestroy();
+    }
+
+    @Override
+    public Object onRetainNonConfigurationInstance() {
+        return pendingImport;
+    }
+
+    /**
+     * What the reader chose on the import/export page, so that a rotation or a process death
+     * behind the system's save dialog writes the file that was asked for (RFC-0019, finding 6).
+     */
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putBoolean("export_zip", exportAsZip);
+        out.putStringArrayList("export_sections", new ArrayList<String>(exportSections));
+        out.putBooleanArray("export_files", exportFiles);
+        out.putStringArrayList("import_sections", new ArrayList<String>(importSections));
+        out.putBooleanArray("import_files", importFiles);
+    }
+
+    private void restoreChoices(Bundle saved) {
+        if (saved == null) {
+            return;
+        }
+        exportAsZip = saved.getBoolean("export_zip", exportAsZip);
+        restoreSet(exportSections, saved.getStringArrayList("export_sections"));
+        restoreSet(importSections, saved.getStringArrayList("import_sections"));
+        restoreFlags(exportFiles, saved.getBooleanArray("export_files"));
+        restoreFlags(importFiles, saved.getBooleanArray("import_files"));
+    }
+
+    private static void restoreSet(Set<String> into, ArrayList<String> saved) {
+        if (saved != null) {
+            into.clear();
+            into.addAll(saved);
+        }
+    }
+
+    private static void restoreFlags(boolean[] into, boolean[] saved) {
+        if (saved != null && saved.length == into.length) {
+            System.arraycopy(saved, 0, into, 0, into.length);
+        }
     }
     private LinearLayout importSection;
 
@@ -231,6 +278,11 @@ public class SettingsActivity extends WebActivity {
         requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
 
         page = getIntent() == null ? PAGE_MAIN : getIntent().getIntExtra(EXTRA_PAGE, PAGE_MAIN);
+        restoreChoices(savedInstanceState);
+        Object kept = getLastNonConfigurationInstance();
+        if (kept instanceof SettingsPackage.Preview) {
+            pendingImport = (SettingsPackage.Preview) kept;
+        }
 
         // Getting here is proof the long-press hint has done its job.
         Settings.setHintSeen(this);
@@ -918,20 +970,35 @@ public class SettingsActivity extends WebActivity {
     }
 
     private void applyImport() {
-        if (pendingImport == null) {
+        if (pendingImport == null || work.busy()) {
             return;
         }
-        SettingsPackage.Result result;
-        try { result = SettingsPackage.apply(this, pendingImport, importSections, importFiles); }
-        catch (IllegalArgumentException failure) {
-            toast(failure.getMessage());
-            pendingImport = null;
-            rebuildImportSection();
-            return;
-        }
-        SettingsPackage.clearStaging(this);
-        pendingImport = null;
-        rebuildImportSection();
+        final SettingsPackage.Preview chosen = pendingImport;
+        final Set<String> sections = new HashSet<String>(importSections);
+        final boolean[] files = importFiles.clone();
+        work.start(R.string.carry_working, new SettingsWork.Job<SettingsPackage.Result>() {
+            @Override
+            public SettingsPackage.Result run() {
+                return SettingsPackage.apply(SettingsActivity.this, chosen, sections, files);
+            }
+        }, new SettingsWork.Done<SettingsPackage.Result>() {
+            @Override
+            public void done(SettingsPackage.Result result, Exception failure) {
+                pendingImport = null;
+                if (failure != null || result == null) {
+                    toast(failure instanceof IllegalArgumentException ? failure.getMessage()
+                            : getString(R.string.settings_import_failed));
+                    rebuildImportSection();
+                    return;
+                }
+                SettingsPackage.clearStaging(SettingsActivity.this);
+                rebuildImportSection();
+                imported(result);
+            }
+        });
+    }
+
+    private void imported(SettingsPackage.Result result) {
         // Layouts are only mentioned when some arrived: a line about zero of something is a line
         // about a feature the reader may not have, on a screen they came to for another reason.
         int files = result.fontsAdded + result.imagesAdded + result.soundsAdded;
@@ -1085,9 +1152,16 @@ public class SettingsActivity extends WebActivity {
         spinner.setSelection(selected < 0 ? 0 : selected);
         spinner.setLayoutParams(new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        // The name of a font whose file is gone is kept, so the font comes back with its file;
+        // the spinner's own first report of "System" must not clear it (RFC-0019, finding 13).
+        final com.reteclock.core.ChoiceGuard guard =
+                new com.reteclock.core.ChoiceGuard(selected < 0 ? 0 : selected);
         spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (!guard.take(position)) {
+                    return;
+                }
                 Settings.setFontNameFor(SettingsActivity.this, role, names.get(position));
             }
 
@@ -1859,50 +1933,6 @@ public class SettingsActivity extends WebActivity {
         dialog.show();
     }
 
-    /**
-     * A labelled slider for one orientation's time share, 20 to 90 percent.
-     *
-     * SeekBar has counted from zero since API 1 and only grew a minimum in API 26, so the
-     * progress is kept zero-based and the floor added on. The label repeats the current number,
-     * because a bare slider answers "more or less?" but never "how much?".
-     */
-    private View ratioRow(final int label, final String key) {
-        LinearLayout block = new LinearLayout(this);
-        block.setOrientation(LinearLayout.VERTICAL);
-        block.setPadding(0, dp(4), 0, 0);
-
-        final int floor = Math.round(ClockOptions.MIN_TIME_FRACTION * 100f);
-        final int ceiling = Math.round(ClockOptions.MAX_TIME_FRACTION * 100f);
-
-        final TextView caption = footer(getString(label, Settings.timePercent(this, key)));
-        block.addView(caption);
-
-        final android.widget.SeekBar bar = new android.widget.SeekBar(this);
-        bar.setMax(ceiling - floor);
-        bar.setProgress(Settings.timePercent(this, key) - floor);
-        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(android.widget.SeekBar seekBar, int progress,
-                    boolean fromUser) {
-                int percent = floor + progress;
-                caption.setText(getString(label, percent));
-                if (fromUser) {
-                    Settings.setTimePercent(SettingsActivity.this, key, percent);
-                }
-            }
-
-            @Override
-            public void onStartTrackingTouch(android.widget.SeekBar seekBar) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(android.widget.SeekBar seekBar) {
-            }
-        });
-        block.addView(bar);
-        return block;
-    }
-
     /** A full-width spinner over these string resources, selecting {@code selected}. */
     private Spinner spinner(int[] labels, int selected,
             AdapterView.OnItemSelectedListener listener) {
@@ -1918,7 +1948,23 @@ public class SettingsActivity extends WebActivity {
         spinner.setSelection(selected);
         spinner.setLayoutParams(new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        spinner.setOnItemSelectedListener(listener);
+        // Only a choice reaches the listener: the spinner's own report of the position set here
+        // is the fallback for a stored value not on the list, and would overwrite it (finding 13).
+        final com.reteclock.core.ChoiceGuard guard = new com.reteclock.core.ChoiceGuard(selected);
+        final AdapterView.OnItemSelectedListener chosen = listener;
+        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (guard.take(position)) {
+                    chosen.onItemSelected(parent, view, position, id);
+                }
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+                chosen.onNothingSelected(parent);
+            }
+        });
         return spinner;
     }
 
@@ -1995,22 +2041,48 @@ public class SettingsActivity extends WebActivity {
         if (chosen.isEmpty() && data.getData() != null) {
             chosen.add(data.getData());
         }
+        if (chosen.isEmpty()) {
+            return;
+        }
         if (chosen.size() == 1) {
             importImage(chosen.get(0));
             return;
         }
-        int added = 0;
-        for (int i = 0; i < chosen.size(); i++) {
-            if (importImage(chosen.get(i), false)) {
-                added++;
+        // Each picture is read and decoded; forty of them is a job for the worker (finding 7).
+        final java.util.List<Uri> all = chosen;
+        work.start(R.string.carry_working, new SettingsWork.Job<Integer>() {
+            @Override
+            public Integer run() {
+                int added = 0;
+                for (int i = 0; i < all.size(); i++) {
+                    if (importImage(all.get(i), false)) {
+                        added++;
+                    }
+                }
+                return Integer.valueOf(added);
             }
-        }
-        rebuildImageSection();
-        toast(getString(R.string.settings_images_added, added, chosen.size()));
+        }, new SettingsWork.Done<Integer>() {
+            @Override
+            public void done(Integer added, Exception failure) {
+                rebuildImageSection();
+                toast(getString(R.string.settings_images_added,
+                        added == null ? 0 : added.intValue(), all.size()));
+            }
+        });
     }
 
     private void importImage(Uri uri) {
         importImage(uri, true);
+    }
+
+    /** The rule a settings package is checked by, asked of a file the picker brought in. */
+    private boolean passesPackageCheck(String kind, java.io.File file, String name) {
+        try {
+            WebImports.validateMedia(this, kind, file, name);
+            return true;
+        } catch (IOException refused) {
+            return false;
+        }
     }
 
     /** Brings one picture in; {@code alone} decides whether it reports and redraws by itself. */
@@ -2035,8 +2107,10 @@ public class SettingsActivity extends WebActivity {
             return false;
         }
         // Whether the file is an image this device can draw is something only decoding can say,
-        // so it is asked now, while the file can still be thrown away.
-        if (BackgroundImage.load(store.file(stored)) == null) {
+        // so it is asked now, while the file can still be thrown away. The package check is
+        // asked too, so a backup of this library imports again (RFC-0019, finding 3).
+        if (!passesPackageCheck("pictures", store.file(stored), stored)
+                || BackgroundImage.load(store.file(stored)) == null) {
             store.delete(stored);
             if (alone) {
                 toast(getString(R.string.settings_background_rejected));
@@ -2088,8 +2162,13 @@ public class SettingsActivity extends WebActivity {
             boolean changed = quality >= 0;
             quality = now;
             if (changed) {
-                prepareImages();
-                rebuildImageSection();
+                // Baked again on every page; redrawn only on the page that has the pictures
+                // (RFC-0019, finding 1: the others have no picture section to redraw).
+                if (imageSection != null) {
+                    rebuildImageSection();
+                } else {
+                    prepareImages();
+                }
             }
         }
     }
@@ -2097,13 +2176,20 @@ public class SettingsActivity extends WebActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+        if (resultCode != RESULT_OK || data == null) {
+            return;
+        }
+        // Several pictures come back as a ClipData with no getData() at all (RFC-0019,
+        // finding 4), so the picture request is answered before that is asked.
+        if (requestCode == REQUEST_PICK_IMAGE) {
+            importImages(data);
+            return;
+        }
+        if (data.getData() == null) {
             return;
         }
         if (requestCode == REQUEST_PICK_FONT) {
             importFont(data.getData());
-        } else if (requestCode == REQUEST_PICK_IMAGE) {
-            importImages(data);
         } else if (requestCode == REQUEST_PICK_SETTINGS) {
             importSettings(data.getData());
         } else if (requestCode == REQUEST_SAVE_SETTINGS) {
@@ -2160,30 +2246,36 @@ public class SettingsActivity extends WebActivity {
                 + (exportAsZip ? ".zip" : ".txt");
     }
 
-    private void writeSettings(Uri uri) {
-        java.io.OutputStream out = null;
-        try {
-            out = getContentResolver().openOutputStream(uri);
-            if (out == null) {
-                throw new IOException("cannot write " + uri);
-            }
-            if (exportAsZip) {
-                SettingsPackage.write(this, out, exportSections, exportFiles);
-            } else {
-                out.write(SettingsPackage.settingsText(this, exportSections).getBytes("UTF-8"));
-            }
-            toast(getString(R.string.settings_export_done));
-        } catch (IOException e) {
-            toast(getString(R.string.settings_export_failed));
-        } finally {
-            if (out != null) {
-                try {
-                    out.close();
-                } catch (IOException ignored) {
-                    // Nothing useful to do; the toast above already said how it went.
+    private void writeSettings(final Uri uri) {
+        final boolean asZip = exportAsZip;
+        final Set<String> sections = new HashSet<String>(exportSections);
+        final boolean[] files = exportFiles.clone();
+        work.start(R.string.carry_working, new SettingsWork.Job<Boolean>() {
+            @Override
+            public Boolean run() throws Exception {
+                java.io.OutputStream out = getContentResolver().openOutputStream(uri);
+                if (out == null) {
+                    throw new IOException("cannot write " + uri);
                 }
+                try {
+                    if (asZip) {
+                        SettingsPackage.write(SettingsActivity.this, out, sections, files);
+                    } else {
+                        out.write(SettingsPackage.settingsText(SettingsActivity.this, sections)
+                                .getBytes("UTF-8"));
+                    }
+                } finally {
+                    out.close();
+                }
+                return Boolean.TRUE;
             }
-        }
+        }, new SettingsWork.Done<Boolean>() {
+            @Override
+            public void done(Boolean written, Exception failure) {
+                toast(getString(failure == null ? R.string.settings_export_done
+                        : R.string.settings_export_failed));
+            }
+        });
     }
 
     private void pickSettings() {
@@ -2208,50 +2300,69 @@ public class SettingsActivity extends WebActivity {
      * That separation is the feature: an import that goes straight in is an import nobody can
      * refuse once they have seen it.
      */
-    private void importSettings(Uri uri) {
-        java.io.InputStream in = null;
-        try {
-            in = getContentResolver().openInputStream(uri);
-            if (in == null) {
-                throw new IOException("cannot read " + uri);
-            }
-            if (pendingImport != null) WebImports.remove(pendingImport.work);
-            pendingImport = SettingsPackage.read(this, in);
-        } catch (com.reteclock.core.Refused refused) {
-            // All or nothing, and said why: which line, key or file it was (owner, 2026-10-06).
-            new AlertDialog.Builder(this)
-                    .setTitle(R.string.settings_import_refused_title)
-                    .setMessage(getString(R.string.settings_import_refused, refused.getMessage()))
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show();
-            return;
-        } catch (IOException e) {
-            toast(getString(R.string.settings_import_failed));
-            return;
-        } catch (RuntimeException e) {
-            // A zip that is not a zip, or one built by something that disagrees about zips.
-            toast(getString(R.string.settings_import_not_ours));
-            return;
-        } finally {
-            if (in != null) {
+    private void importSettings(final Uri uri) {
+        // The earlier preview goes first, on every path: its staged files are about to be deleted,
+        // and a button left under it would import from a folder that is gone (RFC-0019, 12).
+        if (pendingImport != null) {
+            WebImports.remove(pendingImport.work);
+            pendingImport = null;
+            rebuildImportSection();
+        }
+        work.start(R.string.carry_working, new SettingsWork.Job<SettingsPackage.Preview>() {
+            @Override
+            public SettingsPackage.Preview run() throws Exception {
+                java.io.InputStream in = getContentResolver().openInputStream(uri);
+                if (in == null) {
+                    throw new IOException("cannot read " + uri);
+                }
                 try {
-                    in.close();
-                } catch (IOException ignored) {
-                    // Read or not, there is nothing left to do with it.
+                    return SettingsPackage.read(SettingsActivity.this, in);
+                } finally {
+                    try {
+                        in.close();
+                    } catch (IOException ignored) {
+                        // Read or not, there is nothing left to do with it.
+                    }
                 }
             }
-        }
-        importSections.clear();
-        for (int i = 0; i < SettingsIni.SECTIONS.length; i++) {
-            if (pendingImport.settings.countIn(SettingsIni.SECTIONS[i]) > 0) {
-                importSections.add(SettingsIni.SECTIONS[i]);
+        }, new SettingsWork.Done<SettingsPackage.Preview>() {
+            @Override
+            public void done(SettingsPackage.Preview read, Exception failure) {
+                if (failure instanceof com.reteclock.core.Refused) {
+                    // All or nothing, and said why: which line, key or file (owner, 2026-10-06).
+                    new AlertDialog.Builder(SettingsActivity.this)
+                            .setTitle(R.string.settings_import_refused_title)
+                            .setMessage(getString(R.string.settings_import_refused,
+                                    failure.getMessage()))
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show();
+                    return;
+                }
+                if (failure instanceof IOException) {
+                    toast(getString(R.string.settings_import_failed));
+                    return;
+                }
+                if (failure != null || read == null) {
+                    // A zip that is not a zip, or one built by something that disagrees about zips.
+                    toast(getString(R.string.settings_import_not_ours));
+                    return;
+                }
+                showImport(read);
             }
-        }
-        importFiles[SettingsPackage.FONTS] = !pendingImport.fonts.isEmpty();
-        importFiles[SettingsPackage.IMAGES] = !pendingImport.images.isEmpty();
-        importFiles[SettingsPackage.SOUNDS] = !pendingImport.sounds.isEmpty();
+        });
+    }
+
+    /** The preview of a file just read, with its sections and files ticked as found. */
+    private void showImport(SettingsPackage.Preview read) {
+        pendingImport = read;
+        importSections.clear();
+        // Layouts ride in the clock section, so a package of layouts alone ticks it (finding 11).
+        importSections.addAll(SettingsIni.preselected(read.settings, read.layouts.size()));
+        importFiles[SettingsPackage.FONTS] = !read.fonts.isEmpty();
+        importFiles[SettingsPackage.IMAGES] = !read.images.isEmpty();
+        importFiles[SettingsPackage.SOUNDS] = !read.sounds.isEmpty();
         rebuildImportSection();
-        if (pendingImport.isEmpty()) {
+        if (read.isEmpty()) {
             toast(getString(R.string.settings_import_not_ours));
         }
     }
@@ -2276,7 +2387,8 @@ public class SettingsActivity extends WebActivity {
 
         // Whether the file is really a font is something only the platform can say. Ask it now,
         // while the file can still be thrown away, rather than leaving a dud in the library.
-        if (!usableFont(library.file(stored))) {
+        if (!passesPackageCheck("fonts", library.file(stored), stored)
+                || !usableFont(library.file(stored))) {
             library.delete(stored);
             toast(getString(R.string.settings_font_rejected));
             return;
@@ -2543,119 +2655,6 @@ public class SettingsActivity extends WebActivity {
         return view;
     }
 
-    /** The rows of the date-order list, rebuilt after every move. */
-    private LinearLayout dateOrderList;
-
-    /** What each draggable item is called on the screen. */
-    private String dateFieldLabel(String role) {
-        if (com.reteclock.core.ClockLayout.ROLE_WEEKDAY.equals(role)) {
-            return getString(R.string.date_field_weekday);
-        }
-        if (com.reteclock.core.ClockLayout.ROLE_MONTH_DAY.equals(role)) {
-            return getString(R.string.date_field_month_day);
-        }
-        if (com.reteclock.core.ClockLayout.ROLE_YEAR.equals(role)) {
-            return getString(R.string.date_field_year);
-        }
-        return getString(R.string.date_field_second);
-    }
-
-    /**
-     * The order of the landscape date line, one row per item, moved with two arrows (R87).
-     *
-     * It was a drag: a row followed the finger and the order was worked out on release. It crashed
-     * (issue #43), and the reason it crashed is the reason it is gone rather than repaired —
-     * rearranging the list is done *while the touch that asked for it is still being delivered*, and
-     * a view that removes itself mid-gesture is a class of bug rather than one bug. Arrows say the
-     * same thing in a way every Android this app runs on already knows how to do: no gesture to
-     * learn, nothing to hold, a target a shaking hand can hit, and something a screen reader can
-     * announce.
-     *
-     * The rebuild is posted rather than run inline for the same reason: it happens after the click
-     * that caused it has finished being dispatched, so no view is ever taken away from under a
-     * touch it is still handling.
-     */
-    private void rebuildDateOrder() {
-        dateOrderList.removeAllViews();
-        final java.util.List<String> fields = Settings.dateOrder(this).fields();
-        for (int i = 0; i < fields.size(); i++) {
-            final int index = i;
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            GradientDrawable face = new GradientDrawable();
-            face.setColor(0xFF1C1C1C);
-            face.setCornerRadius(dp(6));
-            row.setBackgroundDrawable(face);
-            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            rowParams.bottomMargin = dp(4);
-            row.setLayoutParams(rowParams);
-
-            TextView label = new TextView(this);
-            label.setText(dateFieldLabel(fields.get(i)));
-            label.setTextColor(TEXT_WHITE);
-            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-            label.setPadding(dp(12), dp(12), dp(8), dp(12));
-            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
-                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            label.setLayoutParams(labelParams);
-            row.addView(label);
-
-            row.addView(moveButton(R.string.date_order_up, index > 0, index, index - 1));
-            row.addView(moveButton(R.string.date_order_down, index + 1 < fields.size(),
-                    index, index + 1));
-            dateOrderList.addView(row);
-        }
-    }
-
-    /**
-     * One arrow: it moves the item at {@code from} to {@code to}, or is there but does nothing.
-     *
-     * The end of the list keeps its arrow, dimmed and unpressable, rather than losing it — a row
-     * whose buttons come and go changes width as it moves, and the column of arrows would bend.
-     */
-    private View moveButton(int label, boolean enabled, final int from, final int to) {
-        TextView arrow = new TextView(this);
-        arrow.setText(label);
-        arrow.setTextColor(enabled ? ACCENT : 0xFF4A4A4A);
-        arrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
-        arrow.setGravity(Gravity.CENTER);
-        arrow.setPadding(dp(14), dp(12), dp(14), dp(12));
-        arrow.setContentDescription(getString(label == R.string.date_order_up
-                ? R.string.date_order_up_desc : R.string.date_order_down_desc));
-        if (!enabled) {
-            return arrow;
-        }
-        GradientDrawable resting = new GradientDrawable();
-        resting.setColor(Color.TRANSPARENT);
-        resting.setCornerRadius(dp(6));
-        GradientDrawable pressed = new GradientDrawable();
-        pressed.setColor(0x334DB6AC);
-        pressed.setCornerRadius(dp(6));
-        StateListDrawable states = new StateListDrawable();
-        states.addState(new int[] {android.R.attr.state_pressed}, pressed);
-        states.addState(new int[] {}, resting);
-        arrow.setBackgroundDrawable(states);
-        Focusable.make(arrow);
-        arrow.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Settings.setDateOrder(SettingsActivity.this,
-                        Settings.dateOrder(SettingsActivity.this).move(from, to));
-                // Posted: the click is still being delivered to this very button, and the rebuild
-                // takes it off the screen. See rebuildDateOrder.
-                dateOrderList.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        rebuildDateOrder();
-                    }
-                });
-            }
-        });
-        return arrow;
-    }
-
     private TextView subheading(String text) {
         TextView view = new TextView(this);
         view.setText(text);
@@ -2898,13 +2897,6 @@ public class SettingsActivity extends WebActivity {
         params.bottomMargin = dp(4);
         button.setLayoutParams(params);
         return button;
-    }
-
-    private View spacer() {
-        View view = new View(this);
-        view.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(28)));
-        return view;
     }
 
     /** The weekday letters, Sunday first, in the order {@link com.reteclock.core.Bell} numbers them. */

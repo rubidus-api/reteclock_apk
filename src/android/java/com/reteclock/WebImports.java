@@ -78,20 +78,19 @@ final class WebImports {
         preview.settings.entries.clear();preview.settings.entries.addAll(typed);
     }
     private static String text(File file)throws IOException{InputStream in=new FileInputStream(file);try{return WebHttp.utf8(WebHttp.bounded(in,WebHttp.TEXT_LIMIT));}finally{in.close();}}
-    private static void validateMedia(Context c,String kind,File file,String name)throws IOException {
+    static void validateMedia(Context c,String kind,File file,String name)throws IOException {
         if(SafeName.complaint(name)!=null)throw new Refused("A file's name is not allowed: "+Refused.quote(name)+".");
         String who=Refused.quote(name);
         if(file.length()==0||file.length()>WebArchive.FILE_LIMIT)throw new Refused(who+" is empty or larger than 32 MB.");
         try {
-            if(kind.equals("fonts")){String lower=name.toLowerCase(Locale.US);if(!lower.endsWith(".ttf")&&!lower.endsWith(".otf"))throw new Refused(who+" is not a .ttf or .otf font.");
+            // One rule for a package and for the device's own picker (MediaRules, RFC-0019 finding 3).
+            if(kind.equals("fonts")){
                 InputStream in=new FileInputStream(file);byte[] h=new byte[4];try{if(in.read(h)!=4)throw new Refused(who+" is not a font.");}finally{in.close();}
-                if(!((h[0]==0&&h[1]==1&&h[2]==0&&h[3]==0)||(h[0]=='O'&&h[1]=='T'&&h[2]=='T'&&h[3]=='O')))throw new Refused(who+" is not a TrueType or OpenType font.");Typeface.createFromFile(file);
+                if(!MediaRules.font(h))throw new Refused(who+" is not a TrueType or OpenType font.");Typeface.createFromFile(file);
             }else if(kind.equals("pictures")) {
                 WebMedia.checkAnimation(file);
                 BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;BitmapFactory.decodeFile(file.getPath(),o);
-                if(o.outWidth<1||o.outHeight<1)throw new Refused(who+" is not a picture this device can read.");
-                if(o.outWidth>8192||o.outHeight>8192||(long)o.outWidth*o.outHeight>16000000L)throw new Refused(who+" is too large a picture ("+o.outWidth+"×"+o.outHeight+"); the limit is 16 million pixels.");
-                String lower=name.toLowerCase(Locale.US);if(lower.endsWith(".gif")&&((long)o.outWidth*o.outHeight>1000000L||file.length()>4L*1024*1024))throw new Refused(who+" is too large an animation; the limit is one million pixels and 4 MB.");
+                String complaint=MediaRules.still(o.outWidth,o.outHeight);if(complaint!=null)throw new Refused(who+" "+complaint+".");
                 o.inJustDecodeBounds=false;o.inSampleSize=1;while(o.outWidth/o.inSampleSize>512||o.outHeight/o.inSampleSize>512)o.inSampleSize*=2;
                 Bitmap b=BitmapFactory.decodeFile(file.getPath(),o);if(b==null)throw new Refused(who+" is not a picture this device can read.");b.recycle();
             }else if(kind.equals("sounds")&&!SoundPlayer.playable(file))throw new Refused(who+" is not a sound this device can play.");
@@ -129,9 +128,14 @@ final class WebImports {
             long needed=WebHttp.SPARE_BYTES;
             for(List<SettingsPackage.Carried> list:Arrays.asList(p.fonts,p.images,p.sounds))for(SettingsPackage.Carried carried:list)if(carried.file!=null)needed+=carried.file.length();
             if(!WebHttp.roomFor(c.getFilesDir(),needed))throw new Refused("There is not enough free space on the clock for these files.");
+            Map<String,Object> before=Settings.everything(c);
             begin(c);
             SettingsPackage.Result result=SettingsPackage.applyUnchecked(c,p,sections,files);
-            Map<String,String> actual=new HashMap<String,String>();for(Map.Entry<String,Object> e:Settings.everything(c).entrySet())actual.put(e.getKey(),String.valueOf(e.getValue()));WebSettings.dependencies(actual);
+            // What the batch carried: a row an earlier version left on this clock is not this import's fault (RFC-0019, 2).
+            Map<String,String> carried=new HashMap<String,String>();for(SettingsIni.Entry e:p.settings.entries)if(sections.contains(e.section))carried.put(e.key,e.value);
+            Map<String,String> actual=new HashMap<String,String>();for(Map.Entry<String,Object> e:Settings.everything(c).entrySet())actual.put(e.getKey(),String.valueOf(e.getValue()));WebSettings.dependencies(actual,carried.keySet());
+            Map<String,String> changed=new HashMap<String,String>();for(Map.Entry<String,String> e:carried.entrySet())if(!actual.containsKey(e.getKey())||!actual.get(e.getKey()).equals(String.valueOf(before.get(e.getKey()))))changed.put(e.getKey(),actual.containsKey(e.getKey())?actual.get(e.getKey()):e.getValue());
+            Settings.applyEffects(c,changed);
             finish(c);return result;
         }catch(Exception failure){
             String why=failure instanceof Refused?failure.getMessage()+" ":"";
