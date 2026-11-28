@@ -44,139 +44,12 @@ public final class SettingsIni {
         "clock", "fonts", "pictures", "sounds", "timer", "timedate",
     };
 
-    public static final char BOOLEAN = 'b';
-    public static final char INT = 'i';
-    public static final char LONG = 'l';
-    public static final char STRING = 's';
+    public static final char BOOLEAN = SettingKeys.BOOLEAN;
+    public static final char INT = SettingKeys.INT;
+    public static final char LONG = SettingKeys.LONG;
+    public static final char STRING = SettingKeys.STRING;
 
-    /** Keys that belong to one device and are never carried to another. */
-    private static final String[] LOCAL_ONLY = {
-        "timer_run_origin", "timer_run_paused_at", "timer_run_preset",
-        "voice_init", "voice_lang", "tts_engine",
-        "run_unfinished", "safe_notice", "hint_seen", "pool_migrated",
-    };
-
-    /** Exact keys, with their kind and their page. */
-    private static final String[][] KNOWN = {
-        {"show_seconds", "b", "clock"},
-        {"date_style", "i", "clock"},
-        {"quote_on", "b", "clock"},
-        {"clock_only", "b", "clock"},
-        {"clock_blink_colon", "b", "clock"},
-        {"clock_hour12", "b", "clock"},
-        {"clock_padding", "i", "clock"},
-        {"safe_area", "b", "clock"},
-        {"editor_background", "b", "clock"},
-        {"clock_only_marker", "b", "clock"},
-        {"colors_from_theme", "b", "clock"},
-        {"burn_in_shift", "b", "clock"},
-        {"oled_care", "b", "clock"},
-        {"speak_time", "b", "clock"},
-        {"speak_hour", "b", "clock"},
-        {"spoken_time_style", "i", "clock"},
-        {"spoken_template_on", "b", "clock"},
-        {"spoken_template", "s", "clock"},
-        {"spoken_names_on", "b", "clock"},
-        {"screen_turn", "i", "clock"},
-        {"tts_language", "s", "clock"},
-        {"time_percent_wide", "i", "clock"},
-        {"time_percent_tall", "i", "clock"},
-        {"text_color", "i", "clock"},
-        {"background_color", "i", "clock"},
-        {"clock_noon_style", "i", "clock"},
-        {"clock_midnight_style", "i", "clock"},
-        {"markers", "s", "clock"},
-        {"date_order", "s", "clock"},
-        {"layouts", "s", "clock"},
-        {"layout_slides", "s", "clock"},
-        {"layout_swipe", "s", "clock"},
-        {"sleep_button", "b", "clock"},
-        {"sleep_brightness", "i", "clock"},
-        {"sleep_no_background", "b", "clock"},
-        {"sleep_hide_timer", "b", "clock"},
-        {"sleep_scheduled", "b", "clock"},
-        {"sleep_days", "i", "clock"},
-        {"sleep_start", "i", "clock"},
-        {"sleep_end", "i", "clock"},
-        {"start_when_charging", "b", "clock"},
-        {"stay_unlocked", "b", "clock"},
-        {"direct_start", "b", "clock"},
-
-        {"font", "s", "fonts"},
-
-        {"background_fit", "i", "pictures"},
-        {"background_still_seconds", "i", "pictures"},
-        {"background_fade", "b", "pictures"},
-        {"background_wallpaper", "b", "pictures"},
-        {"background_order_mode", "i", "pictures"},
-        {"background_order", "s", "pictures"},
-        {"foreground", "s", "pictures"},
-        {"pool_background", "s", "pictures"},
-        {"pool_text", "s", "pictures"},
-
-        {"sound_clips", "s", "sounds"},
-        {"bells", "s", "sounds"},
-        {"bells_on", "b", "sounds"},
-        {"sound_mute_all", "b", "sounds"},
-        {"sun_latitude", "s", "sounds"},
-        {"sun_longitude", "s", "sounds"},
-        {"sun_place", "s", "sounds"},
-        {"sun_twilight", "i", "sounds"},
-        {"sun_shadow", "i", "sounds"},
-        {"sun_high_rule", "i", "sounds"},
-        {"sun_dawn_tenths", "i", "sounds"},
-        {"sun_dusk_tenths", "i", "sounds"},
-        {"sun_dusk_minutes", "i", "sounds"},
-        {"sun_evening_tenths", "i", "sounds"},
-        {"sun_night_to_dawn", "b", "sounds"},
-        {"sun_show_names", "b", "sounds"},
-        {"sun_method", "i", "sounds"},
-        {"sun_method_chosen", "b", "sounds"},
-
-        {"timer_on", "b", "timer"},
-        {"timer_presets", "s", "timer"},
-        {"timer_chosen", "i", "timer"},
-        {"timer_alert", "i", "timer"},
-        {"timer_hidden", "b", "timer"},
-        {"timer_log", "b", "timer"},
-        {"timer_log_ceiling_mb", "i", "timer"},
-        {"timer_log_floor_mb", "i", "timer"},
-        {"timer_keys_on", "b", "timer"},
-        {"timer_while_locked", "b", "timer"},
-        {"timer_keys_start_pause", "s", "timer"},
-        {"timer_keys_stop", "s", "timer"},
-
-        {"calendar_on", "b", "timedate"},
-        {"calendar_week_monday", "b", "timedate"},
-        {"calendar_header", "i", "timedate"},
-        {"calendar_system", "i", "timedate"},
-        {"calendar_week_start", "i", "timedate"},
-        {"calendar_gregorian_badge", "b", "timedate"},
-        {"calendar_hijri_offset", "i", "timedate"},
-        {"time_source", "i", "timedate"},
-        {"time_utc_offset", "i", "timedate"},
-        {"time_dst_preset", "i", "timedate"},
-        {"time_dst_custom", "s", "timedate"},
-    };
-
-    /** Families of keys, one per field or per calendar: prefix, kind, page. */
-    private static final String[][] FAMILIES = {
-        {"font_", "s", "fonts"},
-        {"text_bold_", "b", "fonts"},
-        {"text_italic_", "b", "fonts"},
-        {"text_underline_", "b", "fonts"},
-        {"text_outline_", "b", "fonts"},
-        {"calendar_system_names_", "i", "timedate"},
-        {"calendar_system_weekdays_", "i", "timedate"},
-        {"names_months_", "s", "timedate"},
-        {"names_weekdays_", "s", "timedate"},
-        {"spoken_months_", "s", "clock"},
-        {"spoken_weekdays_", "s", "clock"},
-        // SoundLevels: one per phone mode and kind, e.g. sound_level_vibrate_bells.
-        {"sound_level_", "i", "sounds"},
-        {"sound_mute_", "b", "sounds"},
-        {"sound_buzz_", "b", "sounds"},
-    };
+    // The keys, their kinds and their pages are written once, in SettingKeys (RFC-0019 phase 4).
 
     /** One setting on its way in or out. */
     public static final class Entry {
@@ -242,11 +115,15 @@ public final class SettingsIni {
     private SettingsIni() {
     }
 
-    /** Exact portable descriptors; callers cannot mutate the format's registry. */
+    /** The file's exact keys in order, each {key, kind, page}; a copy, so callers cannot change it. */
     public static String[][] definitions() {
-        String[][] copy = new String[KNOWN.length][];
-        for (int i=0;i<KNOWN.length;i++) copy[i]=KNOWN[i].clone();
-        return copy;
+        List<String[]> rows = new ArrayList<String[]>();
+        for (SettingKeys.Key key : SettingKeys.rows()) {
+            if (key.section != null) {
+                rows.add(new String[] {key.name, String.valueOf(key.kind), key.section});
+            }
+        }
+        return rows.toArray(new String[rows.size()][]);
     }
 
     public static String decodeValue(String value) { return unescape(value); }
@@ -272,44 +149,29 @@ public final class SettingsIni {
 
     /** Whether a key describes this device rather than the arrangement on it. */
     public static boolean isLocalOnly(String key) {
-        for (int i = 0; i < LOCAL_ONLY.length; i++) {
-            if (LOCAL_ONLY[i].equals(key)) {
-                return true;
-            }
-        }
-        return false;
+        SettingKeys.Key found = SettingKeys.exact(key);
+        return found != null && found.local();
     }
 
     /** The page a key belongs to, or null if this build does not know the key. */
     public static String sectionOf(String key) {
-        String[] found = lookup(key);
-        return found == null ? null : found[2];
+        SettingKeys.Key found = lookup(key);
+        return found == null ? null : found.section;
     }
 
     /** The kind of value a key holds, or 0 if this build does not know the key. */
     public static char kindOf(String key) {
-        String[] found = lookup(key);
-        return found == null ? 0 : found[1].charAt(0);
+        SettingKeys.Key found = lookup(key);
+        return found == null ? 0 : found.kind;
     }
 
-    private static String[] lookup(String key) {
-        if (key == null) {
-            return null;
+    /** A key of the file: a whole key with a page, or else a family's. */
+    private static SettingKeys.Key lookup(String key) {
+        SettingKeys.Key found = SettingKeys.exact(key);
+        if (found != null && found.section != null) {
+            return found;
         }
-        for (int i = 0; i < KNOWN.length; i++) {
-            if (KNOWN[i][0].equals(key)) {
-                return KNOWN[i];
-            }
-        }
-        // Longest prefix wins: "calendar_system_names_3" is a family, "calendar_system" is not.
-        String[] best = null;
-        for (int i = 0; i < FAMILIES.length; i++) {
-            if (key.startsWith(FAMILIES[i][0]) && key.length() > FAMILIES[i][0].length()
-                    && (best == null || FAMILIES[i][0].length() > best[0].length())) {
-                best = FAMILIES[i];
-            }
-        }
-        return best;
+        return SettingKeys.familyOf(key);
     }
 
     /**

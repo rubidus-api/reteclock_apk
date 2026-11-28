@@ -36,14 +36,12 @@ import com.reteclock.core.SunTimes;
  * publishes no timetable: a quietly wrong answer would cost the person praying, not the app.
  */
 public class ReligiousSettingsActivity extends WebActivity {
+    private final SettingsUi ui = SettingsUi.cards(this);
 
     private static final int TEXT_WHITE = 0xFFF2F2F2;
     private static final int TEXT_DIM = 0xFF9E9E9E;
     private static final int ACCENT = 0xFF4DB6AC;
     private static final int WARNING = 0xFFFFB300;
-    private static final int CARD = 0xFF161616;
-    private static final int CARD_STROKE = 0xFF262626;
-    private static final int DIVIDER = 0xFF272727;
     private static final int PRESSED = 0x334DB6AC;
 
     private LinearLayout body;
@@ -287,64 +285,25 @@ public class ReligiousSettingsActivity extends WebActivity {
     }
 
     private TextView subheading(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_WHITE);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-        view.setPadding(0, dp(8), 0, dp(4));
-        return view;
+        return ui.text(text, TEXT_WHITE, 14f, 8, 4);
     }
 
     // ---- the look, as the other settings pages have it ------------------------------------------
 
     private TextView title(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_WHITE);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
-        view.setPadding(dp(4), 0, 0, dp(12));
-        return view;
+        return ui.title(text, 20f);
     }
 
     private LinearLayout card(String name) {
-        LinearLayout outer = new LinearLayout(this);
-        outer.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable face = new GradientDrawable();
-        face.setColor(CARD);
-        face.setCornerRadius(dp(10));
-        face.setStroke(1, CARD_STROKE);
-        outer.setBackgroundDrawable(face);
-        int pad = dp(12);
-        outer.setPadding(pad, dp(10), pad, dp(10));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.bottomMargin = dp(12);
-        outer.setLayoutParams(params);
-        TextView heading = new TextView(this);
-        heading.setText(name.toUpperCase());
-        heading.setTextColor(ACCENT);
-        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        heading.setTypeface(Typeface.DEFAULT_BOLD);
-        heading.setPadding(0, 0, 0, dp(6));
-        outer.addView(heading);
-        return outer;
+        return ui.card(name);
     }
 
     private TextView footer(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_DIM);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        view.setPadding(0, dp(2), 0, dp(2));
-        return view;
+        return ui.footer(text);
     }
 
     private View divider() {
-        View view = new View(this);
-        view.setBackgroundColor(DIVIDER);
-        view.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 1));
-        return view;
+        return ui.divider(0);
     }
 
     private TextView actionButton(String label, View.OnClickListener onClick) {
@@ -376,7 +335,6 @@ public class ReligiousSettingsActivity extends WebActivity {
     }
 
     private int dp(int value) {
-        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
-                getResources().getDisplayMetrics());
+        return ui.dp(value);
     }
 }

@@ -59,6 +59,7 @@ import com.reteclock.core.SlideOrder;
  * cards on black with one quiet accent, because an API-9 floor limits the toolkit, not the taste.
  */
 public class SettingsActivity extends WebActivity {
+    private final SettingsUi ui = SettingsUi.cards(this);
 
     private static final int TEXT_WHITE = 0xFFF2F2F2;
     private static final int TEXT_DIM = 0xFF9E9E9E;
@@ -67,9 +68,6 @@ public class SettingsActivity extends WebActivity {
 
     /** For the one line that reports something went wrong; nothing else on the page is this colour. */
     private static final int WARNING = 0xFFFFB300;
-    private static final int CARD = 0xFF161616;
-    private static final int CARD_STROKE = 0xFF262626;
-    private static final int DIVIDER = 0xFF272727;
     private static final int PRESSED = 0x334DB6AC;
     private static final int BUTTON_FACE = 0xFF212121;
 
@@ -268,6 +266,13 @@ public class SettingsActivity extends WebActivity {
     public static final int PAGE_FONTS = 1;
     public static final int PAGE_PICTURES = 2;
     public static final int PAGE_CARRY = 3;
+    /**
+     * The settings home, which the door with no page named opens (RFC-0019 phase 3): every page
+     * listed and grouped, with a line saying what is on it, under the way to the clock.
+     */
+    public static final int PAGE_HOME = 4;
+    /** How the clock starts, the dock and sleep mode, which used to share General with the clock. */
+    public static final int PAGE_STARTING = 5;
 
     private int page;
 
@@ -277,7 +282,7 @@ public class SettingsActivity extends WebActivity {
         // The page carries its own title; the window frame repeating it is clutter.
         requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
 
-        page = getIntent() == null ? PAGE_MAIN : getIntent().getIntExtra(EXTRA_PAGE, PAGE_MAIN);
+        page = getIntent() == null ? PAGE_HOME : getIntent().getIntExtra(EXTRA_PAGE, PAGE_HOME);
         restoreChoices(savedInstanceState);
         Object kept = getLastNonConfigurationInstance();
         if (kept instanceof SettingsPackage.Preview) {
@@ -308,71 +313,25 @@ public class SettingsActivity extends WebActivity {
             return;
         }
 
-        root.addView(title(getString(R.string.settings_title)));
-
-        // ---- Start ----
-        // First card on the page, because this is where the home-screen button now lands: the way
-        // to the clock, and the way back out of a picture that made the clock unusable.
-        LinearLayout start = card(getString(R.string.settings_card_start));
-        if (Settings.safeNotice(this) || Settings.runUnfinished(this)) {
-            TextView warning = footer(getString(R.string.settings_safe_notice));
-            warning.setTextColor(WARNING);
-            start.addView(warning);
-            // Said once. The mark itself is cleared by the next healthy run of the clock.
-            Settings.setSafeNotice(this, false);
+        if (page == PAGE_HOME) {
+            buildHomePage(root);
+            finishPage(root);
+            return;
         }
-        start.addView(actionButton(getString(R.string.settings_start_clock),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        startActivity(new Intent(SettingsActivity.this, ClockActivity.class));
-                    }
-                }));
+        if (page == PAGE_STARTING) {
+            buildStartingPage(root);
+            finishPage(root);
+            return;
+        }
 
-        // Directly under the button that starts the clock, because it decides whether the clock
-        // you are about to look at can be touched at all: Android hands no touches to a
-        // screensaver or to anything over the lock screen. It used to sit at the foot of the
-        // screen with the dock settings, where nobody found it until they wondered why the
-        // timer's buttons did nothing.
-        final CheckBox stay = new CheckBox(this);
-        stay.setText(R.string.settings_stay_unlocked);
-        stay.setTextColor(TEXT_WHITE);
-        stay.setChecked(Settings.stayUnlocked(this));
-        stay.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
-                Settings.setStayUnlocked(SettingsActivity.this, checked);
-            }
-        });
-        start.addView(stay);
-        start.addView(footer(getString(R.string.settings_stay_unlocked_note)));
-        final CheckBox direct = new CheckBox(this);
-        direct.setText(R.string.settings_direct_start);
-        direct.setTextColor(TEXT_WHITE);
-        direct.setChecked(Settings.directStart(this));
-        direct.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
-                Settings.setDirectStart(SettingsActivity.this, checked);
-            }
-        });
-        start.addView(direct);
-        start.addView(footer(getString(R.string.settings_direct_start_note)));
-        // The screensaver is another way the clock starts, so it belongs with the other two rather
-        // than at the foot of the page under the dock settings, where it read as an afterthought.
-        addScreensaverRow(start);
-        root.addView(start);
+        root.addView(title(getString(R.string.menu_settings)));
 
         // ---- Clock ----
         LinearLayout clock = card(getString(R.string.settings_card_clock));
 
-        final CheckBox seconds = new CheckBox(this);
-        seconds.setText(R.string.settings_show_seconds);
-        seconds.setTextColor(TEXT_WHITE);
-        seconds.setChecked(Settings.showSeconds(this));
-        seconds.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox seconds = ui.check(R.string.settings_show_seconds, Settings.showSeconds(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setShowSeconds(SettingsActivity.this, checked);
                 fillPadding();      // the second's own leading zero is only worth offering when it shows
             }
@@ -381,13 +340,9 @@ public class SettingsActivity extends WebActivity {
 
         // Beside the seconds, because both are about what the time itself does rather than about
         // what is written around it.
-        final CheckBox blink = new CheckBox(this);
-        blink.setText(R.string.settings_blink_colon);
-        blink.setTextColor(TEXT_WHITE);
-        blink.setChecked(Settings.blinkColon(this));
-        blink.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox blink = ui.check(R.string.settings_blink_colon, Settings.blinkColon(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setBlinkColon(SettingsActivity.this, checked);
             }
         });
@@ -397,13 +352,9 @@ public class SettingsActivity extends WebActivity {
         // The television's margin (issue #45). Here rather than on a screen of its own, because it
         // is one question about where the clock is drawn — and off unless it is asked for: a set
         // that does not overscan would just get a smaller clock.
-        final CheckBox safeArea = new CheckBox(this);
-        safeArea.setText(R.string.settings_safe_area);
-        safeArea.setTextColor(TEXT_WHITE);
-        safeArea.setChecked(Settings.safeArea(this));
-        safeArea.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox safeArea = ui.check(R.string.settings_safe_area, Settings.safeArea(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setSafeArea(SettingsActivity.this, checked);
             }
         });
@@ -417,13 +368,9 @@ public class SettingsActivity extends WebActivity {
         twelveHourExtras = new LinearLayout(this);
         twelveHourExtras.setOrientation(LinearLayout.VERTICAL);
 
-        final CheckBox twelveHour = new CheckBox(this);
-        twelveHour.setText(R.string.settings_hour12);
-        twelveHour.setTextColor(TEXT_WHITE);
-        twelveHour.setChecked(Settings.hour12(this));
-        twelveHour.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox twelveHour = ui.check(R.string.settings_hour12, Settings.hour12(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setHour12(SettingsActivity.this, checked);
                 twelveHourExtras.setVisibility(checked ? View.VISIBLE : View.GONE);
                 fillPadding();      // the two clocks pad the hour by their own conventions
@@ -436,13 +383,9 @@ public class SettingsActivity extends WebActivity {
         // one — where it also only worked (issue #44). It is inside that box now, above everything
         // the marker's wording is decided by: "should there be one" comes before "what should it
         // say".
-        final CheckBox markerShown = new CheckBox(this);
-        markerShown.setText(R.string.settings_marker_shown);
-        markerShown.setTextColor(TEXT_WHITE);
-        markerShown.setChecked(Settings.markerShown(this));
-        markerShown.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox markerShown = ui.check(R.string.settings_marker_shown, Settings.markerShown(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setMarkerShown(SettingsActivity.this, checked);
             }
         });
@@ -489,13 +432,9 @@ public class SettingsActivity extends WebActivity {
         clock.addView(wander);
         clock.addView(footer(getString(R.string.settings_burn_in_note)));
 
-        final CheckBox care = new CheckBox(this);
-        care.setText(R.string.settings_oled_care);
-        care.setTextColor(TEXT_WHITE);
-        care.setChecked(Settings.oledCare(this));
-        care.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox care = ui.check(R.string.settings_oled_care, Settings.oledCare(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setOledCare(SettingsActivity.this, checked);
                 // The drift is kept on underneath; the box says so rather than looking off.
                 wander.setEnabled(!checked);
@@ -539,25 +478,151 @@ public class SettingsActivity extends WebActivity {
         // settings and a second place to answer that question is how issue #44 happened.
         root.addView(clock);
 
-        // What a tap says, and the voice, are on Speech settings on the main menu (T116): the
-        // sentence and the spoken names made them more than a card on this page.
+        // What a tap says, and the voice, are on Speech settings (T116); how the clock starts, the
+        // dock and sleep mode are on Start, dock and sleep (RFC-0019 phase 3).
+
+        rebuildColorSection();
+
+        finishPage(root);
+    }
+
+    /**
+     * The settings home: the way to the clock, then every page, grouped, with a line each.
+     *
+     * The door with no page named opens here: the home-screen button when the run before did not
+     * come back or the clock is not opened directly, the icon's shortcut, and a remote's settings
+     * key. So the way to the clock and the warning about the last run come first. The pages are
+     * {@link SettingsPages}, the same table the main menu is built from, so the two cannot
+     * disagree about what there is or where it lives.
+     */
+    private void buildHomePage(LinearLayout root) {
+        root.addView(title(getString(R.string.settings_title)));
+
+        LinearLayout start = card(getString(R.string.settings_card_start));
+        if (Settings.safeNotice(this) || Settings.runUnfinished(this)) {
+            TextView warning = footer(getString(R.string.settings_safe_notice));
+            warning.setTextColor(WARNING);
+            start.addView(warning);
+            // Said once. The mark itself is cleared by the next healthy run of the clock.
+            Settings.setSafeNotice(this, false);
+        }
+        start.addView(startButton());
+        root.addView(start);
+
+        int group = 0;
+        LinearLayout card = null;
+        SettingsPages.Page[] pages = SettingsPages.all();
+        for (int i = 0; i < pages.length; i++) {
+            if (card == null || pages[i].group != group) {
+                group = pages[i].group;
+                card = card(getString(group));
+                root.addView(card);
+            }
+            card.addView(homeRow(pages[i]));
+        }
+
+        TextView about = footer(getString(R.string.settings_about,
+                versionName(), Build.VERSION.RELEASE));
+        about.setGravity(Gravity.CENTER_HORIZONTAL);
+        about.setPadding(0, dp(8), 0, dp(4));
+        root.addView(about);
+    }
+
+    /** One page on the home: its name in the accent, what is on it underneath, pressable whole. */
+    private View homeRow(final SettingsPages.Page target) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(dp(6), dp(8), dp(6), dp(8));
+        TextView name = new TextView(this);
+        name.setText(target.name);
+        name.setTextColor(ACCENT);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        row.addView(name);
+        TextView line = new TextView(this);
+        line.setText(target.line);
+        line.setTextColor(TEXT_DIM);
+        line.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        row.addView(line);
+        GradientDrawable resting = new GradientDrawable();
+        resting.setColor(0x00000000);
+        resting.setCornerRadius(dp(8));
+        GradientDrawable pressed = new GradientDrawable();
+        pressed.setColor(PRESSED);
+        pressed.setCornerRadius(dp(8));
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[] {android.R.attr.state_pressed}, pressed);
+        states.addState(new int[] {}, resting);
+        row.setBackgroundDrawable(states);
+        Focusable.make(row);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(target.intent(SettingsActivity.this));
+            }
+        });
+        row.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        return row;
+    }
+
+    /** The way to the clock, and the way back out of a picture that made the clock unusable. */
+    private TextView startButton() {
+        return actionButton(getString(R.string.settings_start_clock),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(SettingsActivity.this, ClockActivity.class));
+                    }
+                });
+    }
+
+    /**
+     * How the clock starts, the dock and sleep mode (RFC-0019 phase 3): what decides when the
+     * clock comes up and when it goes dark, which used to share General with how it looks.
+     */
+    private void buildStartingPage(LinearLayout root) {
+        root.addView(title(getString(R.string.menu_starting)));
+
+        // ---- Start ----
+        // The way to the clock here too, under the switches that decide what it will be like.
+        LinearLayout start = card(getString(R.string.settings_card_start));
+        start.addView(startButton());
+
+        // Directly under the button that starts the clock, because it decides whether the clock
+        // you are about to look at can be touched at all: Android hands no touches to a
+        // screensaver or to anything over the lock screen. It used to sit at the foot of the
+        // screen with the dock settings, where nobody found it until they wondered why the
+        // timer's buttons did nothing.
+        final CheckBox stay = ui.check(R.string.settings_stay_unlocked, Settings.stayUnlocked(this), new SettingsUi.Flip() {
+            @Override
+            public void set(boolean checked) {
+                Settings.setStayUnlocked(SettingsActivity.this, checked);
+            }
+        });
+        start.addView(stay);
+        start.addView(footer(getString(R.string.settings_stay_unlocked_note)));
+        final CheckBox direct = ui.check(R.string.settings_direct_start, Settings.directStart(this), new SettingsUi.Flip() {
+            @Override
+            public void set(boolean checked) {
+                Settings.setDirectStart(SettingsActivity.this, checked);
+            }
+        });
+        start.addView(direct);
+        start.addView(footer(getString(R.string.settings_direct_start_note)));
+        // The screensaver is another way the clock starts, so it belongs with the other two rather
+        // than at the foot of the page under the dock settings, where it read as an afterthought.
+        addScreensaverRow(start);
+        root.addView(start);
 
         // ---- Sleep mode (issue #54, RFC-0014) ----
         root.addView(sleepCard());
 
-        // The fonts, the pictures and the settings file are not linked from here. They are
-        // categories of their own on the main menu, and a page that lists the other pages is a
-        // second menu disagreeing with the first.
-
         // ---- Dock ----
         LinearLayout dock = card(getString(R.string.settings_dock));
-        final CheckBox charging = new CheckBox(this);
-        charging.setText(R.string.settings_start_when_charging);
-        charging.setTextColor(TEXT_WHITE);
-        charging.setChecked(Settings.startWhenCharging(this));
-        charging.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox charging = ui.check(R.string.settings_start_when_charging, Settings.startWhenCharging(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setStartWhenCharging(SettingsActivity.this, checked);
             }
         });
@@ -565,15 +630,6 @@ public class SettingsActivity extends WebActivity {
 
         root.addView(dock);
 
-        TextView about = footer(getString(R.string.settings_about,
-                versionName(), Build.VERSION.RELEASE));
-        about.setGravity(Gravity.CENTER_HORIZONTAL);
-        about.setPadding(0, dp(8), 0, dp(4));
-        root.addView(about);
-
-        rebuildColorSection();
-
-        finishPage(root);
     }
 
     /** Every page ends the same way: black behind it, and the whole of it scrollable. */
@@ -1221,13 +1277,9 @@ public class SettingsActivity extends WebActivity {
         prepareImages();
 
         // The phone's own wallpaper, instead of a picture or the colour (issue #65).
-        CheckBox wallpaper = new CheckBox(this);
-        wallpaper.setText(R.string.settings_background_wallpaper);
-        wallpaper.setTextColor(TEXT_WHITE);
-        wallpaper.setChecked(Settings.backgroundWallpaper(this));
-        wallpaper.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        CheckBox wallpaper = ui.check(R.string.settings_background_wallpaper, Settings.backgroundWallpaper(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setBackgroundWallpaper(SettingsActivity.this, checked);
             }
         });
@@ -1338,13 +1390,9 @@ public class SettingsActivity extends WebActivity {
 
             addQualitySteps(imageSection);
 
-            CheckBox fade = new CheckBox(this);
-            fade.setText(R.string.settings_background_fade);
-            fade.setTextColor(TEXT_WHITE);
-            fade.setChecked(Settings.backgroundFade(this));
-            fade.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            CheckBox fade = ui.check(R.string.settings_background_fade, Settings.backgroundFade(this), new SettingsUi.Flip() {
                 @Override
-                public void onCheckedChanged(CompoundButton button, boolean checked) {
+                public void set(boolean checked) {
                     Settings.setBackgroundFade(SettingsActivity.this, checked);
                 }
             });
@@ -1822,13 +1870,9 @@ public class SettingsActivity extends WebActivity {
 
         // The theme's own pair, offered beside the two the user can pick — which is where somebody
         // deciding what colour the clock should be is already looking (issue #33).
-        CheckBox theme = new CheckBox(this);
-        theme.setText(R.string.settings_theme_colors);
-        theme.setTextColor(TEXT_WHITE);
-        theme.setChecked(Settings.themeColors(this));
-        theme.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        CheckBox theme = ui.check(R.string.settings_theme_colors, Settings.themeColors(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setThemeColors(SettingsActivity.this, checked);
                 rebuildColorSection();
             }
@@ -2474,12 +2518,7 @@ public class SettingsActivity extends WebActivity {
     // ---- The era-appropriate design system: cards, one accent, compact controls. ----
 
     private TextView title(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_WHITE);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f);
-        view.setPadding(dp(4), 0, 0, dp(12));
-        return view;
+        return ui.title(text, 22f);
     }
 
     /**
@@ -2488,28 +2527,7 @@ public class SettingsActivity extends WebActivity {
      * GradientDrawable has drawn rounded corners since API 1, which is all a card is.
      */
     private LinearLayout card(String name) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable face = new GradientDrawable();
-        face.setColor(CARD);
-        face.setCornerRadius(dp(10));
-        face.setStroke(1, CARD_STROKE);
-        card.setBackgroundDrawable(face);
-        int pad = dp(14);
-        card.setPadding(pad, dp(12), pad, dp(12));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.bottomMargin = dp(10);
-        card.setLayoutParams(params);
-
-        TextView heading = new TextView(this);
-        heading.setText(name.toUpperCase(java.util.Locale.US));
-        heading.setTextColor(ACCENT);
-        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        heading.setTypeface(Typeface.DEFAULT_BOLD);
-        heading.setPadding(0, 0, 0, dp(6));
-        card.addView(heading);
-        return card;
+        return ui.card(name, 14, 12, 10);
     }
 
     /** A quieter heading inside a card, for its second thought. */
@@ -2649,12 +2667,7 @@ public class SettingsActivity extends WebActivity {
     }
 
     private TextView subheading(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_DIM);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-        view.setPadding(0, dp(12), 0, dp(2));
-        return view;
+        return ui.text(text, TEXT_DIM, 13f, 12, 2);
     }
 
     /**
@@ -2672,25 +2685,12 @@ public class SettingsActivity extends WebActivity {
     }
 
     private TextView footer(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_DIM);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        view.setGravity(Gravity.LEFT);
-        view.setPadding(0, dp(2), 0, dp(2));
-        return view;
+        return ui.footer(text);
     }
 
     /** A hairline between rows. */
     private View divider() {
-        View line = new View(this);
-        line.setBackgroundColor(DIVIDER);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 1);
-        params.topMargin = dp(6);
-        params.bottomMargin = dp(6);
-        line.setLayoutParams(params);
-        return line;
+        return ui.divider(6);
     }
 
     /** The rounded face a pressable control wears, with the accent showing through a press. */
@@ -2898,20 +2898,17 @@ public class SettingsActivity extends WebActivity {
     /**
      * What asleep means, and when the clock falls asleep by itself.
      *
-     * On the General page, as the owner asked: sleep mode is about the clock as a whole — its
-     * brightness, its background, its strip — rather than about any one of the pages that own those.
+     * On Start, dock and sleep (General's until RFC-0019 phase 3, as the owner asked then): sleep
+     * mode is about the clock as a whole — its brightness, its background, its strip — rather than
+     * about any one of the pages that own those.
      */
     private LinearLayout sleepCard() {
         LinearLayout sleep = card(getString(R.string.sleep_card));
         sleep.addView(footer(getString(R.string.sleep_intro)));
 
-        final CheckBox button = new CheckBox(this);
-        button.setText(R.string.sleep_show_button);
-        button.setTextColor(TEXT_WHITE);
-        button.setChecked(Settings.sleepButton(this));
-        button.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox button = ui.check(R.string.sleep_show_button, Settings.sleepButton(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton b, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setSleepButton(SettingsActivity.this, checked);
             }
         });
@@ -2924,38 +2921,26 @@ public class SettingsActivity extends WebActivity {
         sleep.addView(brightness);
         rebuildSleepBrightness(brightness);
 
-        final CheckBox background = new CheckBox(this);
-        background.setText(R.string.sleep_no_background);
-        background.setTextColor(TEXT_WHITE);
-        background.setChecked(Settings.sleepNoBackground(this));
-        background.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox background = ui.check(R.string.sleep_no_background, Settings.sleepNoBackground(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton b, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setSleepNoBackground(SettingsActivity.this, checked);
             }
         });
         sleep.addView(background);
 
-        final CheckBox timerAway = new CheckBox(this);
-        timerAway.setText(R.string.sleep_hide_timer);
-        timerAway.setTextColor(TEXT_WHITE);
-        timerAway.setChecked(Settings.sleepHidesTimer(this));
-        timerAway.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox timerAway = ui.check(R.string.sleep_hide_timer, Settings.sleepHidesTimer(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton b, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setSleepHidesTimer(SettingsActivity.this, checked);
             }
         });
         sleep.addView(timerAway);
 
         sleep.addView(subheading(getString(R.string.sleep_schedule)));
-        final CheckBox scheduled = new CheckBox(this);
-        scheduled.setText(R.string.sleep_scheduled);
-        scheduled.setTextColor(TEXT_WHITE);
-        scheduled.setChecked(Settings.sleepMode(this).scheduled);
-        scheduled.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox scheduled = ui.check(R.string.sleep_scheduled, Settings.sleepMode(this).scheduled, new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton b, boolean checked) {
+            public void set(boolean checked) {
                 com.reteclock.core.SleepMode m = Settings.sleepMode(SettingsActivity.this);
                 Settings.setSleepMode(SettingsActivity.this, new com.reteclock.core.SleepMode(
                         checked, m.days, m.startMinute, m.endMinute));
@@ -3148,7 +3133,6 @@ public class SettingsActivity extends WebActivity {
     }
 
     private int dp(int value) {
-        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
-                getResources().getDisplayMetrics());
+        return ui.dp(value);
     }
 }

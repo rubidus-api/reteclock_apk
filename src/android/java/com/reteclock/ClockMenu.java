@@ -57,7 +57,7 @@ final class ClockMenu {
         face.setColor(CARD);
         face.setCornerRadius(dp(activity, 10));
         face.setStroke(1, CARD_STROKE);
-        // The card scrolls inside its frame (issue #59). Fifteen lines and the foot are taller than
+        // The card scrolls inside its frame (issue #59). Seventeen lines and the foot are taller than
         // a phone lying on its side, or an old small screen standing up, and a dialog that does
         // not scroll simply cuts off whatever does not fit: the items below were there and could
         // not be reached. The frame goes on the scroller, so the rounded edge stays put and only
@@ -78,139 +78,16 @@ final class ClockMenu {
         heading.setPadding(0, 0, 0, dp(activity, 8));
         card.addView(heading);
 
-        card.addView(choice(activity, activity.getString(R.string.menu_settings),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dialog.dismiss();
-                        activity.startActivity(new Intent(activity, SettingsActivity.class));
-                    }
-                }));
-        card.addView(choice(activity, activity.getString(R.string.menu_timer_settings),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dialog.dismiss();
-                        activity.startActivity(new Intent(activity, TimerSettingsActivity.class));
-                    }
-                }));
-        card.addView(choice(activity, activity.getString(R.string.menu_speech),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dialog.dismiss();
-                        activity.startActivity(new Intent(activity, SpeechSettingsActivity.class));
-                    }
-                }));
-
-        card.addView(choice(activity, activity.getString(R.string.menu_timedate_settings),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dialog.dismiss();
-                        activity.startActivity(
-                                new Intent(activity, TimeDateSettingsActivity.class));
-                    }
-                }));
-
-        // The fonts and the pictures are two more of these categories rather than two buttons
-        // buried in the first one: this menu is where the app says what its settings are divided
-        // into, and a list of forty photographs is not a paragraph of the clock's own screen.
-        // Where everything goes: which layout is in force, and what steers the automatic one
-        // (RFC-0005, D7). Beside the settings pages rather than inside one of them, because it is a
-        // category of its own — the main menu is where this app says what its settings divide into.
-        card.addView(choice(activity, activity.getString(R.string.menu_layout),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dialog.dismiss();
-                        activity.startActivity(
-                                new Intent(activity, LayoutSettingsActivity.class));
-                    }
-                }));
-        // Layouts in turn: beside Layout, and a page of its own (issue #53, RFC-0013).
-        card.addView(choice(activity, activity.getString(R.string.menu_slides),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dialog.dismiss();
-                        activity.startActivity(
-                                new Intent(activity, LayoutSlidesActivity.class));
-                    }
-                }));
-        card.addView(choice(activity, activity.getString(R.string.menu_fonts),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dialog.dismiss();
-                        activity.startActivity(page(activity, SettingsActivity.PAGE_FONTS));
-                    }
-                }));
-        card.addView(choice(activity, activity.getString(R.string.menu_pictures),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dialog.dismiss();
-                        activity.startActivity(page(activity, SettingsActivity.PAGE_PICTURES));
-                    }
-                }));
-        card.addView(choice(activity, activity.getString(R.string.menu_sounds),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dialog.dismiss();
-                        activity.startActivity(
-                                new Intent(activity, SoundSettingsActivity.class));
-                    }
-                }));
-        // Beside the sounds, and a page of its own rather than a part of them: an experiment that
-        // adds to the bells and is switched on here, on purpose, by the person reading its warning
-        // (RFC-0012).
-        // Sunrise and sunset: where the sun is reckoned from, for bells that follow it (issue #55).
-        card.addView(choice(activity, activity.getString(R.string.menu_sun),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dialog.dismiss();
-                        activity.startActivity(
-                                new Intent(activity, SunSettingsActivity.class));
-                    }
-                }));
-        // The conventions a religious timetable is read by, gathered in one place (issue #56).
-        card.addView(choice(activity, activity.getString(R.string.menu_religious),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dialog.dismiss();
-                        activity.startActivity(
-                                new Intent(activity, ReligiousSettingsActivity.class));
-                    }
-                }));
-        card.addView(choice(activity, activity.getString(R.string.menu_alarms),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dialog.dismiss();
-                        activity.startActivity(
-                                new Intent(activity, AlarmSettingsActivity.class));
-                    }
-                }));
-        card.addView(choice(activity, activity.getString(R.string.menu_carry),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dialog.dismiss();
-                        activity.startActivity(page(activity, SettingsActivity.PAGE_CARRY));
-                    }
-                }));
-
-        card.addView(choice(activity, activity.getString(R.string.web_title),
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        dialog.dismiss();
-                        activity.startActivity(new Intent(activity, WebSettingsActivity.class));
-                    }
-                }));
+        // All settings first: the home that lists every page, grouped, with a line saying what is
+        // on each (RFC-0019 phase 3). Then the same pages as quick entries, in the home's order
+        // and under the home's names, because both are built from one table (SettingsPages).
+        card.addView(choice(activity, activity.getString(R.string.menu_all_settings),
+                open(activity, dialog, SettingsPages.home(activity))));
+        SettingsPages.Page[] pages = SettingsPages.all();
+        for (int i = 0; i < pages.length; i++) {
+            card.addView(choice(activity, activity.getString(pages[i].name),
+                    open(activity, dialog, pages[i].intent(activity))));
+        }
 
         // The way out. On a phone driven by gestures there may be no Back button on the screen and
         // no navigation bar to swipe from, and this clock fills the screen and keeps it awake —
@@ -251,11 +128,16 @@ final class ClockMenu {
         dialog.show();
     }
 
-    /** One page of the settings, addressed by name rather than by scrolling to it. */
-    private static Intent page(Activity activity, int which) {
-        Intent intent = new Intent(activity, SettingsActivity.class);
-        intent.putExtra(SettingsActivity.EXTRA_PAGE, which);
-        return intent;
+    /** A line that closes the menu and opens a page. */
+    private static View.OnClickListener open(final Activity activity, final Dialog dialog,
+            final Intent intent) {
+        return new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+                activity.startActivity(intent);
+            }
+        };
     }
 
     /** One line of the menu: large, in the accent, and pressable across the whole card. */
@@ -298,7 +180,6 @@ final class ClockMenu {
     }
 
     private static int dp(Activity activity, int value) {
-        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
-                activity.getResources().getDisplayMetrics());
+        return SettingsUi.dp(activity, value);
     }
 }

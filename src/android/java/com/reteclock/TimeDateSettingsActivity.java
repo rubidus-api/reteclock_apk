@@ -5,11 +5,9 @@ import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.os.Bundle;
 import android.util.TypedValue;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
-import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
@@ -38,9 +36,9 @@ import com.reteclock.core.SummerTime;
  * amount of explaining prevents that. Showing both numbers does.
  */
 public final class TimeDateSettingsActivity extends WebActivity {
+    private final SettingsUi ui = SettingsUi.flat(this);
 
     private static final int BACKDROP = 0xFF101010;
-    private static final int CARD = 0xFF1C1C1C;
     private static final int TEXT_WHITE = 0xFFF2F2F2;
     private static final int TEXT_DIM = 0xFF9A9A9A;
     private static final int ACCENT = 0xFF4DB6AC;
@@ -106,13 +104,9 @@ public final class TimeDateSettingsActivity extends WebActivity {
         refreshNameStyles();
 
         LinearLayout badge = card();
-        final CheckBox show = new CheckBox(this);
-        show.setText(R.string.timedate_badge);
-        show.setTextColor(TEXT_WHITE);
-        show.setChecked(Settings.gregorianBadge(this));
-        show.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox show = ui.check(R.string.timedate_badge, Settings.gregorianBadge(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setGregorianBadge(TimeDateSettingsActivity.this, checked);
             }
         });
@@ -240,13 +234,9 @@ public final class TimeDateSettingsActivity extends WebActivity {
     /** The one switch this screen is about: whether the month grid is under the time at all. */
     private void addCalendarSwitch(LinearLayout root) {
         LinearLayout card = card();
-        final CheckBox on = new CheckBox(this);
-        on.setText(R.string.calendar_show);
-        on.setTextColor(TEXT_WHITE);
-        on.setChecked(Settings.calendarOn(this));
-        on.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox on = ui.check(R.string.calendar_show, Settings.calendarOn(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setCalendarOn(TimeDateSettingsActivity.this, checked);
             }
         });
@@ -722,46 +712,22 @@ public final class TimeDateSettingsActivity extends WebActivity {
     }
 
     private LinearLayout card() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackgroundColor(CARD);
-        card.setPadding(dp(12), dp(10), dp(12), dp(10));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.bottomMargin = dp(10);
-        card.setLayoutParams(params);
-        return card;
+        return ui.flatCard();
     }
 
     private TextView heading(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(ACCENT);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
-        view.setPadding(0, 0, 0, dp(10));
-        return view;
+        return ui.text(text, ACCENT, 18f, 0, 10);
     }
 
     private TextView subheading(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_DIM);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-        view.setPadding(0, 0, 0, dp(2));
-        return view;
+        return ui.text(text, TEXT_DIM, 13f, 0, 2);
     }
 
     private TextView note(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_DIM);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        view.setGravity(Gravity.LEFT);
-        view.setPadding(0, dp(4), 0, 0);
-        return view;
+        return ui.text(text, TEXT_DIM, 12f, 4, 0);
     }
 
     private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+        return ui.dp(value);
     }
 }

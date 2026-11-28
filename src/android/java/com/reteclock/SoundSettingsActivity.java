@@ -59,14 +59,12 @@ import java.util.List;
  * one this phone refuses is refused at the moment somebody can do something about it.
  */
 public class SoundSettingsActivity extends WebActivity {
+    private final SettingsUi ui = SettingsUi.cards(this);
 
     private static final int TEXT_WHITE = 0xFFF2F2F2;
     private static final int TEXT_DIM = 0xFF9E9E9E;
     private static final int ACCENT = 0xFF4DB6AC;
     private static final int WARNING = 0xFFFFB300;
-    private static final int CARD = 0xFF161616;
-    private static final int CARD_STROKE = 0xFF262626;
-    private static final int DIVIDER = 0xFF272727;
     private static final int PRESSED = 0x334DB6AC;
     private static final int BUTTON_FACE = 0xFF212121;
 
@@ -153,13 +151,9 @@ public class SoundSettingsActivity extends WebActivity {
         root.addView(sounds);
 
         LinearLayout bells = card(getString(R.string.sound_card_bells));
-        CheckBox on = new CheckBox(this);
-        on.setText(R.string.sound_bells_on);
-        on.setTextColor(TEXT_WHITE);
-        on.setChecked(Settings.bellsOn(this));
-        on.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        CheckBox on = ui.check(R.string.sound_bells_on, Settings.bellsOn(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setBellsOn(SoundSettingsActivity.this, checked);
                 rebuildBells();
             }
@@ -238,13 +232,9 @@ public class SoundSettingsActivity extends WebActivity {
         if (shownMode < 0) {
             shownMode = now;
         }
-        CheckBox all = new CheckBox(this);
-        all.setText(R.string.sound_mute_all);
-        all.setTextColor(TEXT_WHITE);
-        all.setChecked(levels.allMuted());
-        all.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        CheckBox all = ui.check(R.string.sound_mute_all, levels.allMuted(), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setAllSoundsMuted(SoundSettingsActivity.this, checked);
                 rebuildLevels();
             }
@@ -343,13 +333,9 @@ public class SoundSettingsActivity extends WebActivity {
         LinearLayout bottom = new LinearLayout(this);
         bottom.setOrientation(LinearLayout.HORIZONTAL);
         bottom.setGravity(Gravity.CENTER_VERTICAL);
-        CheckBox mute = new CheckBox(this);
-        mute.setText(R.string.sound_level_mute);
-        mute.setTextColor(TEXT_WHITE);
-        mute.setChecked(levels.muted(mode, kind));
-        mute.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        CheckBox mute = ui.check(R.string.sound_level_mute, levels.muted(mode, kind), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setSoundMuted(SoundSettingsActivity.this, mode, kind, checked);
                 rebuildLevels();
             }
@@ -358,13 +344,9 @@ public class SoundSettingsActivity extends WebActivity {
         // A television has nothing to buzz with, so the switch is not offered there; what is stored
         // is untouched, and the same phone off its dock still buzzes (RFC-0009).
         if (SoundLevels.canBuzz(kind) && !Settings.onTelevision(this)) {
-            CheckBox buzz = new CheckBox(this);
-            buzz.setText(R.string.sound_level_buzz);
-            buzz.setTextColor(TEXT_WHITE);
-            buzz.setChecked(levels.buzz(mode, kind));
-            buzz.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            CheckBox buzz = ui.check(R.string.sound_level_buzz, levels.buzz(mode, kind), new SettingsUi.Flip() {
                 @Override
-                public void onCheckedChanged(CompoundButton button, boolean checked) {
+                public void set(boolean checked) {
                     Settings.setSoundBuzz(SoundSettingsActivity.this, mode, kind, checked);
                 }
             });
@@ -1162,63 +1144,23 @@ public class SoundSettingsActivity extends WebActivity {
     // ---- the same small pieces the other settings screens are built from -------------------
 
     private TextView title(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_WHITE);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
-        view.setPadding(dp(4), 0, 0, dp(12));
-        return view;
+        return ui.title(text, 20f);
     }
 
     private LinearLayout card(String name) {
-        LinearLayout outer = new LinearLayout(this);
-        outer.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable face = new GradientDrawable();
-        face.setColor(CARD);
-        face.setCornerRadius(dp(10));
-        face.setStroke(1, CARD_STROKE);
-        outer.setBackgroundDrawable(face);
-        int pad = dp(12);
-        outer.setPadding(pad, dp(10), pad, dp(10));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.bottomMargin = dp(12);
-        outer.setLayoutParams(params);
-
-        TextView heading = new TextView(this);
-        heading.setText(name.toUpperCase());
-        heading.setTextColor(ACCENT);
-        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        heading.setTypeface(Typeface.DEFAULT_BOLD);
-        heading.setPadding(0, 0, 0, dp(6));
-        outer.addView(heading);
-        return outer;
+        return ui.card(name);
     }
 
     private TextView subheading(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_DIM);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        view.setPadding(0, dp(8), 0, dp(2));
-        return view;
+        return ui.text(text, TEXT_DIM, 12f, 8, 2);
     }
 
     private TextView footer(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_DIM);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        view.setPadding(0, dp(2), 0, dp(2));
-        return view;
+        return ui.footer(text);
     }
 
     private View divider() {
-        View view = new View(this);
-        view.setBackgroundColor(DIVIDER);
-        view.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 1));
-        return view;
+        return ui.divider(0);
     }
 
     private TextView smallButton(String label, View.OnClickListener onClick) {
@@ -1281,7 +1223,6 @@ public class SoundSettingsActivity extends WebActivity {
     }
 
     private int dp(int value) {
-        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
-                getResources().getDisplayMetrics());
+        return ui.dp(value);
     }
 }

@@ -15,7 +15,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
-import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
@@ -38,13 +37,12 @@ import com.reteclock.core.SpokenTemplate;
  * and the names gave them more than a card's worth to say.
  */
 public class SpeechSettingsActivity extends WebActivity {
+    private final SettingsUi ui = SettingsUi.cards(this);
 
     private static final int TEXT_WHITE = 0xFFF2F2F2;
     private static final int TEXT_DIM = 0xFF9E9E9E;
     private static final int ACCENT = 0xFF4DB6AC;
     private static final int WARNING = 0xFFFFB300;
-    private static final int CARD = 0xFF161616;
-    private static final int CARD_STROKE = 0xFF262626;
     private static final int PRESSED = 0x334DB6AC;
 
     /** The reading styles as the page offers them: the two fixed ones, then the user's sentence. */
@@ -102,26 +100,18 @@ public class SpeechSettingsActivity extends WebActivity {
         LinearLayout speak = card(getString(R.string.speak_card));
         speak.addView(footer(getString(R.string.speak_intro)));
 
-        CheckBox say = new CheckBox(this);
-        say.setText(R.string.speak_time);
-        say.setTextColor(TEXT_WHITE);
-        say.setChecked(Settings.speakTime(this));
-        say.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        CheckBox say = ui.check(R.string.speak_time, Settings.speakTime(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setSpeakTime(SpeechSettingsActivity.this, checked);
             }
         });
         speak.addView(say);
         speak.addView(footer(getString(R.string.speak_time_note)));
 
-        CheckBox hour = new CheckBox(this);
-        hour.setText(R.string.speak_hour);
-        hour.setTextColor(TEXT_WHITE);
-        hour.setChecked(Settings.speakHour(this));
-        hour.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        CheckBox hour = ui.check(R.string.speak_hour, Settings.speakHour(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setSpeakHour(SpeechSettingsActivity.this, checked);
             }
         });
@@ -235,13 +225,9 @@ public class SpeechSettingsActivity extends WebActivity {
         }
         final int system = Settings.calendarSystem(this);
 
-        CheckBox own = new CheckBox(this);
-        own.setText(R.string.speak_names_on);
-        own.setTextColor(TEXT_WHITE);
-        own.setChecked(Settings.spokenNamesOn(this));
-        own.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        CheckBox own = ui.check(R.string.speak_names_on, Settings.spokenNamesOn(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 // Off keeps the names; it only stops them being said.
                 Settings.setSpokenNamesOn(SpeechSettingsActivity.this, checked);
                 updatePreview();
@@ -510,54 +496,19 @@ public class SpeechSettingsActivity extends WebActivity {
     }
 
     private TextView title(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_WHITE);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
-        view.setPadding(dp(4), 0, 0, dp(12));
-        return view;
+        return ui.title(text, 20f);
     }
 
     private LinearLayout card(String name) {
-        LinearLayout outer = new LinearLayout(this);
-        outer.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable face = new GradientDrawable();
-        face.setColor(CARD);
-        face.setCornerRadius(dp(10));
-        face.setStroke(1, CARD_STROKE);
-        outer.setBackgroundDrawable(face);
-        int pad = dp(12);
-        outer.setPadding(pad, dp(10), pad, dp(10));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.bottomMargin = dp(12);
-        outer.setLayoutParams(params);
-        TextView heading = new TextView(this);
-        heading.setText(name.toUpperCase());
-        heading.setTextColor(ACCENT);
-        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        heading.setTypeface(Typeface.DEFAULT_BOLD);
-        heading.setPadding(0, 0, 0, dp(6));
-        outer.addView(heading);
-        return outer;
+        return ui.card(name);
     }
 
     private TextView subheading(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_DIM);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-        view.setPadding(0, dp(12), 0, dp(2));
-        return view;
+        return ui.text(text, TEXT_DIM, 13f, 12, 2);
     }
 
     private TextView footer(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_DIM);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        view.setPadding(0, dp(2), 0, dp(2));
-        return view;
+        return ui.footer(text);
     }
 
     private TextView actionButton(String label, View.OnClickListener onClick) {
@@ -589,7 +540,6 @@ public class SpeechSettingsActivity extends WebActivity {
     }
 
     private int dp(int value) {
-        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
-                getResources().getDisplayMetrics());
+        return ui.dp(value);
     }
 }

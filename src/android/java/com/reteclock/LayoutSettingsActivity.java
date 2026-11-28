@@ -39,9 +39,9 @@ import com.reteclock.core.layout.LayoutPreset;
  * it has stopped being "the layout" and become "the layout that decides for you".
  */
 public final class LayoutSettingsActivity extends WebActivity {
+    private final SettingsUi ui = SettingsUi.flat(this);
 
     private static final int BACKDROP = 0xFF101010;
-    private static final int CARD = 0xFF1C1C1C;
     private static final int ROW = 0xFF242424;
     private static final int TEXT_WHITE = 0xFFF2F2F2;
     private static final int TEXT_DIM = 0xFF9A9A9A;
@@ -485,13 +485,9 @@ public final class LayoutSettingsActivity extends WebActivity {
         }
         automaticCard.addView(subheading(getString(R.string.layout_automatic)));
 
-        final CheckBox timeOnly = new CheckBox(this);
-        timeOnly.setText(R.string.settings_time_only);
-        timeOnly.setTextColor(TEXT_WHITE);
-        timeOnly.setChecked(Settings.timeOnly(this));
-        timeOnly.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox timeOnly = ui.check(R.string.settings_time_only, Settings.timeOnly(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setTimeOnly(LayoutSettingsActivity.this, checked);
             }
         });
@@ -515,13 +511,9 @@ public final class LayoutSettingsActivity extends WebActivity {
         // The saying along the bottom is the automatic arrangement's to place: a drawn layout shows
         // one wherever it has a saying box, whatever this says. It lived on General settings until
         // 2026-09-15, where it looked as though it switched the saying off everywhere.
-        final CheckBox saying = new CheckBox(this);
-        saying.setText(R.string.settings_quote);
-        saying.setTextColor(TEXT_WHITE);
-        saying.setChecked(Settings.quoteOn(this));
-        saying.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox saying = ui.check(R.string.settings_quote, Settings.quoteOn(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setQuoteOn(LayoutSettingsActivity.this, checked);
             }
         });
@@ -679,46 +671,22 @@ public final class LayoutSettingsActivity extends WebActivity {
     }
 
     private LinearLayout card() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackgroundColor(CARD);
-        card.setPadding(dp(12), dp(10), dp(12), dp(10));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.bottomMargin = dp(10);
-        card.setLayoutParams(params);
-        return card;
+        return ui.flatCard();
     }
 
     private TextView heading(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(ACCENT);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
-        view.setPadding(0, 0, 0, dp(10));
-        return view;
+        return ui.text(text, ACCENT, 18f, 0, 10);
     }
 
     private TextView subheading(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_DIM);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-        view.setPadding(0, 0, 0, dp(2));
-        return view;
+        return ui.text(text, TEXT_DIM, 13f, 0, 2);
     }
 
     private TextView note(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_DIM);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        view.setGravity(Gravity.LEFT);
-        view.setPadding(0, dp(4), 0, 0);
-        return view;
+        return ui.text(text, TEXT_DIM, 12f, 4, 0);
     }
 
     private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+        return ui.dp(value);
     }
 }

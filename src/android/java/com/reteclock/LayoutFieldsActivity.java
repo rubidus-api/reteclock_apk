@@ -39,6 +39,7 @@ import java.util.List;
  * two answers to one question, which is how issue #44 happened.
  */
 public final class LayoutFieldsActivity extends WebActivity {
+    private final SettingsUi ui = SettingsUi.flat(this);
 
     public static final String EXTRA_INDEX = LayoutEditorActivity.EXTRA_INDEX;
     public static final String EXTRA_LANDSCAPE = LayoutEditorActivity.EXTRA_LANDSCAPE;
@@ -1008,15 +1009,10 @@ public final class LayoutFieldsActivity extends WebActivity {
     }
 
     private TextView subheading(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_DIM);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        view.setPadding(0, dp(8), 0, dp(2));
-        return view;
+        return ui.text(text, TEXT_DIM, 12f, 8, 2);
     }
 
     private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+        return ui.dp(value);
     }
 }

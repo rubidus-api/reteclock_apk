@@ -42,6 +42,7 @@ import java.util.List;
  * machine can reach. That division is deliberate.
  */
 public final class LayoutEditorActivity extends WebActivity {
+    private final SettingsUi ui = SettingsUi.flat(this);
 
     /** Which preset, and which way up, this is editing. */
     public static final String EXTRA_INDEX = "com.reteclock.LAYOUT_INDEX";
@@ -698,6 +699,6 @@ public final class LayoutEditorActivity extends WebActivity {
     }
 
     private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+        return ui.dp(value);
     }
 }

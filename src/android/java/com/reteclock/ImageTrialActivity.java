@@ -44,6 +44,7 @@ import com.reteclock.core.ImageTrial;
  * hangs leaves the clock alone.
  */
 public final class ImageTrialActivity extends WebActivity {
+    private final SettingsUi ui = SettingsUi.flat(this);
 
     /** Which step is being tried. */
     public static final String EXTRA_STEP = "com.reteclock.TRIAL_STEP";
@@ -267,7 +268,7 @@ public final class ImageTrialActivity extends WebActivity {
     }
 
     private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+        return ui.dp(value);
     }
 
     /** Where the picture is actually played, so the numbers are about drawing and not about maths. */

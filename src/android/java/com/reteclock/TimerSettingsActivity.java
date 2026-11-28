@@ -14,7 +14,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.content.Intent;
 import android.widget.CheckBox;
-import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -42,15 +41,13 @@ import com.reteclock.core.TimeReadout;
  * accent, hairlines, compact controls that fit a 320 dp row.
  */
 public class TimerSettingsActivity extends WebActivity {
+    private final SettingsUi ui = SettingsUi.cards(this);
 
     private static final int TEXT_WHITE = 0xFFF2F2F2;
     private static final int TEXT_DIM = 0xFF9E9E9E;
     private static final int ACCENT = 0xFF4DB6AC;
     /** For the one line that reports something this device cannot do. */
     private static final int WARNING = 0xFFFFB300;
-    private static final int CARD = 0xFF161616;
-    private static final int CARD_STROKE = 0xFF262626;
-    private static final int DIVIDER = 0xFF272727;
     private static final int PRESSED = 0x334DB6AC;
     private static final int BUTTON_FACE = 0xFF212121;
 
@@ -85,13 +82,9 @@ public class TimerSettingsActivity extends WebActivity {
 
         // ---- Whether, and how loudly ----
         LinearLayout using = card(getString(R.string.timer_card_using));
-        final CheckBox on = new CheckBox(this);
-        on.setText(R.string.timer_show);
-        on.setTextColor(TEXT_WHITE);
-        on.setChecked(Settings.timerOn(this));
-        on.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox on = ui.check(R.string.timer_show, Settings.timerOn(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setTimerOn(TimerSettingsActivity.this, checked);
             }
         });
@@ -103,13 +96,9 @@ public class TimerSettingsActivity extends WebActivity {
         // now a row in each tab of the Volume card (R129), where the bells and speech are too; the
         // old choice is still stored and is read as those rows' default.
         using.addView(footer(getString(R.string.timer_alert_moved)));
-        final CheckBox locked = new CheckBox(this);
-        locked.setText(R.string.timer_while_locked);
-        locked.setTextColor(TEXT_WHITE);
-        locked.setChecked(Settings.timerWhileLocked(this));
-        locked.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox locked = ui.check(R.string.timer_while_locked, Settings.timerWhileLocked(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setTimerWhileLocked(TimerSettingsActivity.this, checked);
             }
         });
@@ -683,7 +672,7 @@ public class TimerSettingsActivity extends WebActivity {
         GradientDrawable face = new GradientDrawable();
         face.setColor(color);
         face.setCornerRadius(dp(4));
-        face.setStroke(1, CARD_STROKE);
+        face.setStroke(1, SettingsUi.CARD_STROKE);
         view.setBackgroundDrawable(face);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(26), dp(26));
         params.leftMargin = dp(4);
@@ -784,37 +773,11 @@ public class TimerSettingsActivity extends WebActivity {
     }
 
     private TextView title(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_WHITE);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
-        view.setPadding(dp(4), 0, 0, dp(12));
-        return view;
+        return ui.title(text, 20f);
     }
 
     private LinearLayout card(String name) {
-        LinearLayout outer = new LinearLayout(this);
-        outer.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable face = new GradientDrawable();
-        face.setColor(CARD);
-        face.setCornerRadius(dp(10));
-        face.setStroke(1, CARD_STROKE);
-        outer.setBackgroundDrawable(face);
-        int pad = dp(12);
-        outer.setPadding(pad, dp(10), pad, dp(10));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.bottomMargin = dp(12);
-        outer.setLayoutParams(params);
-
-        TextView heading = new TextView(this);
-        heading.setText(name.toUpperCase());
-        heading.setTextColor(ACCENT);
-        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        heading.setTypeface(Typeface.DEFAULT_BOLD);
-        heading.setPadding(0, 0, 0, dp(6));
-        outer.addView(heading);
-        return outer;
+        return ui.card(name);
     }
 
     /**
@@ -826,13 +789,9 @@ public class TimerSettingsActivity extends WebActivity {
     private LinearLayout logCard() {
         LinearLayout card = card(getString(R.string.timer_card_log));
 
-        final CheckBox keep = new CheckBox(this);
-        keep.setText(R.string.timer_log_keep);
-        keep.setTextColor(TEXT_WHITE);
-        keep.setChecked(Settings.timerLogKept(this));
-        keep.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final CheckBox keep = ui.check(R.string.timer_log_keep, Settings.timerLogKept(this), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setTimerLogKept(TimerSettingsActivity.this, checked);
             }
         });
@@ -1049,13 +1008,9 @@ public class TimerSettingsActivity extends WebActivity {
             keysCard.removeViewAt(1);
         }
         com.reteclock.core.TimerKeys keys = Settings.timerKeys(this);
-        CheckBox on = new CheckBox(this);
-        on.setText(R.string.timer_keys_on);
-        on.setTextColor(TEXT_WHITE);
-        on.setChecked(keys.on());
-        on.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        CheckBox on = ui.check(R.string.timer_keys_on, keys.on(), new SettingsUi.Flip() {
             @Override
-            public void onCheckedChanged(CompoundButton button, boolean checked) {
+            public void set(boolean checked) {
                 Settings.setTimerKeysOn(TimerSettingsActivity.this, checked);
             }
         });
@@ -1168,29 +1123,15 @@ public class TimerSettingsActivity extends WebActivity {
     }
 
     private TextView subheading(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_DIM);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        view.setPadding(0, dp(8), 0, dp(2));
-        return view;
+        return ui.text(text, TEXT_DIM, 12f, 8, 2);
     }
 
     private TextView footer(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(TEXT_DIM);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        view.setPadding(0, dp(2), 0, dp(2));
-        return view;
+        return ui.footer(text);
     }
 
     private View divider() {
-        View view = new View(this);
-        view.setBackgroundColor(DIVIDER);
-        view.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 1));
-        return view;
+        return ui.divider(0);
     }
 
     private TextView iconButton(String glyph, boolean enabled, View.OnClickListener onClick) {
@@ -1280,8 +1221,7 @@ public class TimerSettingsActivity extends WebActivity {
     }
 
     private int dp(int value) {
-        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
-                getResources().getDisplayMetrics());
+        return ui.dp(value);
     }
 
     /**

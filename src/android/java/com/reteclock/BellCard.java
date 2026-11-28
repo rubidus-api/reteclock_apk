@@ -231,7 +231,6 @@ final class BellCard {
     }
 
     private static int dp(Activity activity, int value) {
-        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
-                activity.getResources().getDisplayMetrics());
+        return SettingsUi.dp(activity, value);
     }
 }

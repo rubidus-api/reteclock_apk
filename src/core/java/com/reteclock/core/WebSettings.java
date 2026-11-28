@@ -6,7 +6,7 @@ import com.reteclock.core.layout.*;
 
 /** Explicit web/import capabilities. A stored preference is not automatically editable. */
 public final class WebSettings {
-    public static final String[] ROLES={"hour","minute","meridiem","second","weekday","month_day","year","quote","calendar_title","calendar_weekday","calendar_day"};
+    public static final String[] ROLES=SettingKeys.FONT_ROLES;
     public static final String[] BOX_FIELDS={"hour_minute","hour","minute","meridiem","second","weekday","month_day","year","weekday_date","small_line","quote","calendar_title","calendar_weekday","calendar_day","calendar","timer","gap",
             ClockFace.ANALOG, ClockFace.ANALOG_SECONDS,
             ClockFace.FLIP, ClockFace.FLIP_SECONDS};
@@ -16,49 +16,26 @@ public final class WebSettings {
         public long min=Integer.MIN_VALUE,max=Integer.MAX_VALUE;
         public String[] choices;
         public boolean editable=true;
+        /** Whether an import may bring it: not a choice made for this device alone. */
+        public boolean importable=true;
         Field(String key,char kind,String page) { this.key=key;this.kind=kind;this.page=page; }
     }
+    /** The fields, read from the one list of settings (RFC-0019 phase 4). */
     private static final Map<String,Field> FIELDS=new LinkedHashMap<String,Field>();
     static {
-        for (String[] d:SettingsIni.definitions()) add(d[0],d[1].charAt(0),d[2]);
-        add("wake_on",'b',"experiments"); add("tts_engine",'s',"clock"); add("image_quality",'i',"pictures");
-        for(String k:new String[]{"sun_method_chosen","sun_twilight","calendar_week_monday","timer_alert","font","foreground"})FIELDS.get(k).editable=false;
-        for(String role:ROLES) {
-            add("font_"+role,'s',"fonts");
-            for(String p:new String[]{"text_bold_","text_italic_","text_underline_","text_outline_"}) add(p+role,'b',"fonts");
+        for(SettingKeys.Key k:SettingKeys.webFields()) {
+            Field f=new Field(k.name,k.kind,k.webPage());
+            f.min=k.min();f.max=k.max();f.choices=k.choices();f.editable=k.editable();f.importable=k.importable();
+            FIELDS.put(f.key,f);
         }
-        for(int c=0;c<Calendars.COUNT;c++) {
-            add("calendar_system_names_"+c,'i',"timedate"); range("calendar_system_names_"+c,0,Calendars.styleCount(c)-1);
-            add("calendar_system_weekdays_"+c,'i',"timedate"); range("calendar_system_weekdays_"+c,0,Calendars.weekdayStyleCount(c)-1);
-            for(String p:new String[]{"names_months_","names_weekdays_","spoken_months_","spoken_weekdays_"}) add(p+c,'s',p.startsWith("spoken")?"clock":"timedate");
-        }
-        for(int m=0;m<SoundLevels.MODES;m++) for(int k=0;k<SoundLevels.COUNT;k++) {
-            add(SoundLevels.levelKey(m,k),'i',"sounds"); range(SoundLevels.levelKey(m,k),0,100);
-            add(SoundLevels.muteKey(m,k),'b',"sounds");
-            if(SoundLevels.canBuzz(k)) add(SoundLevels.buzzKey(m,k),'b',"sounds");
-        }
-        range("date_style",0,2); range("screen_turn",0,3); range("spoken_time_style",0,1);
-        range("time_percent_wide",20,90); range("time_percent_tall",20,90);
-        range("clock_noon_style",0,3); range("clock_midnight_style",0,4); range("clock_padding",0,127);
-        range("background_fit",0,5); range("background_order_mode",0,5); range("image_quality",0,2);
-        choose("background_still_seconds",5,10,30,60,300,1800,3600,21600,86400);
-        range("sleep_brightness",-1,100); range("sleep_days",0,127); range("sleep_start",0,1439); range("sleep_end",0,1439);
-        choose("sun_twilight",6,12,15,17,18,19); choose("sun_shadow",1,2); range("sun_high_rule",0,4);
-        range("sun_dawn_tenths",0,300); range("sun_dusk_tenths",0,300); range("sun_evening_tenths",0,300); range("sun_dusk_minutes",0,240); range("sun_method",0,SunMethods.all().length-1);
-        range("timer_chosen",0,99); range("timer_alert",0,2); range("timer_log_ceiling_mb",2,100); range("timer_log_floor_mb",1,99);
-        range("calendar_header",0,2); range("calendar_system",0,Calendars.COUNT-1); range("calendar_week_start",0,6); range("calendar_hijri_offset",-2,2);
-        range("time_source",0,1); range("time_utc_offset",-840,840); range("time_dst_preset",0,4);
     }
     private WebSettings() {}
-    private static void add(String k,char kind,String page) { FIELDS.put(k,new Field(k,kind,page)); }
-    private static void range(String k,long min,long max) { Field f=FIELDS.get(k);f.min=min;f.max=max; }
-    private static void choose(String k,int... n) { Field f=FIELDS.get(k);f.choices=new String[n.length];for(int i=0;i<n.length;i++)f.choices[i]=String.valueOf(n[i]); }
     public static Field field(String key) { return FIELDS.get(key); }
     public static Collection<Field> fields() { return Collections.unmodifiableCollection(FIELDS.values()); }
     public static Map<String,String> validate(Map<String,String> input, boolean importing) {
         Map<String,String> out=new LinkedHashMap<String,String>();
         for(Map.Entry<String,String> e:input.entrySet()) {
-            Field f=field(e.getKey()); if(f==null || (!importing&&!f.editable) || (importing&&(f.key.equals("wake_on")||f.key.equals("tts_engine")||f.key.equals("image_quality")))) continue;
+            Field f=field(e.getKey()); if(f==null || (!importing&&!f.editable) || (importing&&!f.importable)) continue;
             String value=e.getValue();
             if(importing&&value!=null) {
                 if(f.kind=='b'){String alias=value.toLowerCase(Locale.US);
