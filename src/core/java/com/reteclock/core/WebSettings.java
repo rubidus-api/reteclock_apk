@@ -7,7 +7,9 @@ import com.reteclock.core.layout.*;
 /** Explicit web/import capabilities. A stored preference is not automatically editable. */
 public final class WebSettings {
     public static final String[] ROLES={"hour","minute","meridiem","second","weekday","month_day","year","quote","calendar_title","calendar_weekday","calendar_day"};
-    public static final String[] BOX_FIELDS={"hour_minute","hour","minute","meridiem","second","weekday","month_day","year","weekday_date","small_line","quote","calendar_title","calendar_weekday","calendar_day","calendar","timer","gap"};
+    public static final String[] BOX_FIELDS={"hour_minute","hour","minute","meridiem","second","weekday","month_day","year","weekday_date","small_line","quote","calendar_title","calendar_weekday","calendar_day","calendar","timer","gap",
+            ClockFace.ANALOG, ClockFace.ANALOG_SECONDS,
+            ClockFace.FLIP, ClockFace.FLIP_SECONDS};
     public static final class Field {
         public final String key,page;
         public final char kind;

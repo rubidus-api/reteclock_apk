@@ -180,6 +180,13 @@
     <string name="layout_align_bottom">Bottom</string>
     <string name="layout_field_hour">Hour</string>
     <string name="layout_field_minute">Minute</string>
+    <string name="layout_face_analog">Analog clock</string>
+    <string name="layout_face_flip">Flip clock</string>
+    <string name="layout_face_seconds">Show seconds</string>
+    <string name="layout_starter_analog" translatable="false">_station_dial</string>
+    <string name="layout_starter_flip" translatable="false">_flip_desk</string>
+    <string name="layout_starter_solo" translatable="false">_solo_dial</string>
+    <string name="layout_starter_almanac" translatable="false">_flip_almanac</string>
     <string name="layout_field_time">Time</string>
     <string name="layout_field_marker">AM / PM</string>
     <string name="layout_field_date">Weekday and date</string>

@@ -31,6 +31,7 @@ final class LayoutPreview extends View {
     private static final int BOX = 0xFF6FBFB6;
     private static final int LABEL = 0xFFBFBFBF;
 
+    private final ClockFacePainter facePainter = new ClockFacePainter();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final boolean landscape;
     private final List<LayoutBox> boxes;
@@ -110,6 +111,11 @@ final class LayoutPreview extends View {
             float right = left + placed.rect[2] * scale;
             float bottom = top + placed.rect[3] * scale;
 
+            if (com.reteclock.core.layout.ClockFace.isFace(placed.field)) {
+                facePainter.preview(canvas, placed.field, (left + right) / 2, (top + bottom) / 2,
+                        right - left, bottom - top, LABEL, SCREEN);
+                continue;
+            }
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(1f);
             paint.setColor(BOX);

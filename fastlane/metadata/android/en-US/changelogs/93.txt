@@ -1,0 +1,1 @@
+Analog and flip clock fields for your own layouts: a monochrome dial with optional second hand, and a four- or six-digit flip clock where only the changing digits turn. Six editable starter designs per orientation (two digital, two analog, two flip); existing layouts are kept, and Put the starter layouts back adds the new ones.

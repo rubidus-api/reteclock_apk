@@ -4,7 +4,7 @@
 
 쓰지 않는 안드로이드 폰을 머리맡이나 책상의 시계로 쓸 수 있습니다. 멀리서도 보이는 숫자, 잠들 때 더 어두워지는 화면, 내가 따르는 달력을 인터넷 연결이나 계정 없이 한 기기에서 쓸 수 있습니다.
 
-[제품 홈페이지](https://rubidus-api.github.io/reteclock_apk/ko.html) · [사용 설명서](https://rubidus-api.github.io/reteclock_apk/ko/)
+[홈페이지](https://rubidus-api.github.io/reteclock_apk/ko.html) · [사용 설명서](https://rubidus-api.github.io/reteclock_apk/ko/)
 
 ## 설치와 첫 사용
 
@@ -14,7 +14,7 @@
 
 요일과 날짜만 곁들인 큰 시계, 한 달 전체를 보여 주는 달력, 가족사진을 배경으로 한 시계를 만들 수 있습니다. 세로·가로 배치를 따로 고르고, 시간을 정해 여러 배치를 번갈아 띄우거나 손가락으로 넘길 수 있습니다.
 
-아래는 Android 4.4.2에서 촬영한 프리셋입니다. 아날로그와 플립은 개발판 미리보기입니다.
+아래는 Android 4.4.2에서 촬영한 프리셋입니다.
 
 | 디지털 | 아날로그 | 플립 |
 |---|---|---|
@@ -43,9 +43,13 @@
 
 How-To Geek은 갤럭시 S8을 머리맡 시계로 바꾸는 과정에서 ReteClock과 번인 완화 기능을 소개했습니다. [소개 기사](https://www.howtogeek.com/old-android-phone-better-bedside-clock-than-smart-display/)
 
-## special thanks to xmha97 그리고 이슈를 남겨 주신 분들
+## Special thanks to...
+
+이 앱을 만들어 나가면서 많은 고마운 분들의 노력이 있었습니다.
 
 개발 초창기부터 xmha97은 ReteClock을 직접 쓰면서 수많은 버그를 찾아 알려 주셨습니다. 어떤 기능이 있으면 좋을지 말씀해 주실 때마다 실제로 시계를 쓰는 사람의 눈으로 앱을 다시 볼 수 있었습니다. 덕분에 ReteClock은 제가 처음 생각했던 것보다 훨씬 좋은 제품이 되었습니다. xmha97, 진심으로 고맙습니다. [#23](https://github.com/rubidus-api/reteclock_apk/issues/23), [#27](https://github.com/rubidus-api/reteclock_apk/issues/27)
+
+그 외에 크게 기여해 주신 분들 목록입니다. 미처 목록에 들어가지 못한 분들께도 진심으로 감사드립니다.
 
 - **LightBlackInfinitum** — TTF 글꼴을 직접 불러오는 기능을 요청했습니다. [#6](https://github.com/rubidus-api/reteclock_apk/issues/6)
 - **aknight2015** — 태블릿 사용 경험을 나누고 12·24시간제 선택을 요청했습니다. [#19](https://github.com/rubidus-api/reteclock_apk/issues/19), [#30](https://github.com/rubidus-api/reteclock_apk/issues/30)

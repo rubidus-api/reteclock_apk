@@ -1,6 +1,8 @@
 package com.reteclock;
 
 import android.app.Activity;
+import com.reteclock.core.layout.ClockFace;
+import com.reteclock.core.layout.BoxPlan;
 import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -255,6 +257,17 @@ public final class LayoutFieldsActivity extends WebActivity {
                     write(out);
                 }
             }));
+            if (ClockFace.isFace(box.field)) {
+                ticks.addView(tick(R.string.layout_face_seconds, ClockFace.seconds(box.field),
+                        new Switch() {
+                            @Override public void set(boolean on) {
+                                List<LayoutBox> out = new ArrayList<LayoutBox>(boxes());
+                                LayoutBox current = out.get(which);
+                                out.set(which, current.withField(ClockFace.withSeconds(current.field, on)));
+                                write(out);
+                            }
+                        }));
+            }
             card.addView(ticks);
 
             if (isStrip(box.field)) {
@@ -317,6 +330,7 @@ public final class LayoutFieldsActivity extends WebActivity {
      */
     private static final String[] EVERY_FIELD = {
         ClockLayout.ROLE_HOUR_MINUTE,
+        ClockFace.ANALOG, ClockFace.FLIP,
         ClockLayout.ROLE_HOUR,
         ClockLayout.ROLE_MINUTE,
         ClockLayout.ROLE_MERIDIEM,
@@ -367,7 +381,7 @@ public final class LayoutFieldsActivity extends WebActivity {
         for (int i = 0; i < EVERY_FIELD.length; i++) {
             boolean already = false;
             for (int j = 0; j < current.size(); j++) {
-                if (current.get(j).field.equals(EVERY_FIELD[i])) {
+                if (ClockFace.withSeconds(current.get(j).field, false).equals(EVERY_FIELD[i])) {
                     already = true;
                     break;
                 }
@@ -399,6 +413,8 @@ public final class LayoutFieldsActivity extends WebActivity {
                                 .at(Anchor.MIDDLE_CENTRE, 0f, 0f)
                                 .sized(0.6f,
                                         com.reteclock.core.layout.BoxPlan.DEFAULT_HEIGHT_SHARE);
+                        if (ClockFace.analog(field)) added = added.sized(.7f, .7f);
+                        if (ClockFace.flip(field)) added = added.sized(.85f, .32f);
                         if (isStrip(field)) {
                             // A strip arrives as one, along the foot: added as an ordinary box in
                             // the middle it would sit on top of the clock and look like a mistake.
@@ -636,7 +652,7 @@ public final class LayoutFieldsActivity extends WebActivity {
 
         for (int i = 0; i < which.size(); i++) {
             int at = which.get(i).intValue();
-            all.set(at, all.get(at).placedAt(moved[i], screenW(), screenH()));
+            all.set(at, place(all.get(at), moved[i]));
         }
         write(all);
         list.post(new Runnable() {
@@ -655,7 +671,17 @@ public final class LayoutFieldsActivity extends WebActivity {
      * out here from the box alone would print a number that is not what is drawn, which is worse
      * than printing nothing. So the plan is asked, exactly as the clock asks it.
      */
+    private LayoutBox place(LayoutBox box, float[] r) {
+        return ClockFace.isFace(box.field)
+                ? BoxPlan.placeFace(box, r, BoxPlan.contentRoom(boxes(), screenW(), screenH()))
+                : box.placedAt(r, screenW(), screenH());
+    }
+
     private float[] rectOf(LayoutBox box) {
+        if (ClockFace.isFace(box.field)) {
+            return BoxPlan.faceRect(box, BoxPlan.contentRoom(boxes(), screenW(), screenH()),
+                    Math.min(screenW(), screenH()) * BoxPlan.DEFAULT_HEIGHT_SHARE);
+        }
         com.reteclock.core.layout.BoxPlan plan = com.reteclock.core.layout.BoxPlan.of(
                 boxes(), screenW(), screenH(), Settings.options(this), measurer());
         for (com.reteclock.core.layout.BoxPlan.Placed placed : plan.placed()) {
@@ -769,6 +795,8 @@ public final class LayoutFieldsActivity extends WebActivity {
         final EditText height = number(row, R.string.layout_number_height_short,
                 rect[3] / screenH());
 
+        final boolean square = ClockFace.analog(boxes().get(which).field);
+        if (square) height.setEnabled(false);
         row.addView(button(getString(R.string.layout_number_set), new Runnable() {
             @Override
             public void run() {
@@ -779,11 +807,12 @@ public final class LayoutFieldsActivity extends WebActivity {
                     Math.max(dp(8), read(width, was[2] / screenW()) * screenW()),
                     Math.max(dp(8), read(height, was[3] / screenH()) * screenH()),
                 };
+                if (square) wanted[3] = wanted[2] = Math.min(wanted[2], Math.min(screenW(), screenH()));
                 float[] safe = com.reteclock.core.layout.Grab.apply(wanted,
                         com.reteclock.core.layout.Grab.INSIDE, 0f, 0f,
                         screenW(), screenH(), dp(8));
                 List<LayoutBox> out = new ArrayList<LayoutBox>(boxes());
-                out.set(which, out.get(which).placedAt(safe, screenW(), screenH()));
+                out.set(which, place(out.get(which), safe));
                 write(out);
                 list.post(new Runnable() {
                     @Override
@@ -934,6 +963,8 @@ public final class LayoutFieldsActivity extends WebActivity {
         if (field == null) {
             return "";
         }
+        if (ClockFace.analog(field)) return activity.getString(R.string.layout_face_analog);
+        if (ClockFace.flip(field)) return activity.getString(R.string.layout_face_flip);
         if (ClockLayout.ROLE_HOUR.equals(field)) {
             return activity.getString(R.string.layout_field_hour);
         }

@@ -15,6 +15,7 @@ import android.view.View;
 
 import com.reteclock.core.BurnInShift;
 import com.reteclock.core.ClockLayout;
+import com.reteclock.core.layout.ClockFace;
 import com.reteclock.core.MonthGrid;
 import com.reteclock.core.OledCare;
 import com.reteclock.core.ClockOptions;
@@ -96,6 +97,8 @@ public class ClockView extends View {
     private boolean oledCare;
     /** Whether the layout on screen has a colon at all — a tall clock stacks its lines and has none. */
     private boolean layoutHasColon;
+    private final ClockFacePainter facePainter = new ClockFacePainter();
+    private final ClockFace.Flip flip = new ClockFace.Flip();
     /** The glyphs of one string, reused: one path object rather than one per draw. */
     private final android.graphics.Path glyphPath = new android.graphics.Path();
 
@@ -514,6 +517,7 @@ public class ClockView extends View {
         if (running) {
             return;
         }
+        flip.reset();
         running = true;
         // The grace period runs from here, so coming back from the settings always buys another
         // window in which the clock is certain to answer a long press.
@@ -928,6 +932,7 @@ public class ClockView extends View {
             layout = ClockLayout.of(usableW, usableH, options);
         }
         // Worked out once with the layout rather than at every tick: it decides the redraw cadence.
+        flip.reset();
         layoutHasColon = hasColon(layout);
         plan = layout.plan(metrics);
     }
@@ -1063,6 +1068,10 @@ public class ClockView extends View {
                 insetTop + BurnInShift.offsetY(drift, maxShift));
 
         for (ClockLayout.Slot slot : layout.slots()) {
+            if (ClockFace.isFace(slot.role)) {
+                drawFace(canvas, slot, time);
+                continue;
+            }
             String[] pieces = piecesFor(slot, time);
             if (pieces == null) {
                 continue;
@@ -1768,6 +1777,26 @@ public class ClockView extends View {
             return piece;
         }
         return ColonBlink.without(piece, punctuation);
+    }
+
+    private void drawFace(Canvas canvas, ClockLayout.Slot slot, ClockText time) {
+        int ink = (textColor & 0x00ffffff) | (paint.getAlpha() << 24);
+        boolean seconds = ClockFace.seconds(slot.role);
+        if (ClockFace.analog(slot.role)) {
+            facePainter.analog(canvas, slot.centerX, slot.centerY, slot.maxWidth, time.civil,
+                    seconds, ink);
+        } else {
+            int reading = Integer.parseInt(time.hour) * 10000 + time.civil.minute * 100
+                    + time.civil.second;
+            long localSecond = time.jdn * 86400L + time.civil.hour * 3600
+                    + time.civil.minute * 60 + time.civil.second;
+            flip.update(localSecond, reading);
+            facePainter.flip(canvas, slot.centerX, slot.centerY, slot.maxWidth, slot.textSize,
+                    flip, seconds, time.civil.millis, ink, backgroundColor);
+            if (running && flip.moving(seconds, time.civil.millis)) {
+                postInvalidateDelayed(32);
+            }
+        }
     }
 
     /** Whether anything on this layout has a colon to blink. */

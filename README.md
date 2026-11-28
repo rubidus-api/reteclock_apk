@@ -4,7 +4,7 @@
 
 Turn a spare Android phone into a bedside or desk clock. Read large digits from across the room, dim the display at bedtime, and see the date in the calendar you use. The clock works offline and needs no account.
 
-[Product homepage](https://rubidus-api.github.io/reteclock_apk/) · [User manual](https://rubidus-api.github.io/reteclock_apk/en/)
+[Homepage](https://rubidus-api.github.io/reteclock_apk/) · [User manual](https://rubidus-api.github.io/reteclock_apk/en/)
 
 ## Install and try the clock
 
@@ -14,7 +14,7 @@ ReteClock runs on Android 2.3 and later, with Android 4.4 KitKat as its referenc
 
 Use large digits with a single date line, put the whole month beside the time, or display the clock over family photos. Choose portrait and landscape layouts separately. Rotate through a timed list or swipe to pick the next face.
 
-These preset screenshots were taken on Android 4.4.2. The analog and flip faces are development previews.
+These preset screenshots were taken on Android 4.4.2.
 
 | Digital | Analog | Flip |
 |---|---|---|
@@ -43,9 +43,13 @@ I do not follow a particular religion, but I know many good people who put their
 
 How-To Geek featured ReteClock and its burn-in protection while turning a Galaxy S8 into a bedside clock. [Read the article](https://www.howtogeek.com/old-android-phone-better-bedside-clock-than-smart-display/)
 
-## special thanks to xmha97 and the issue reporters
+## Special thanks to...
+
+Many people have put their effort into this app as it has grown.
 
 Since the early days of development, xmha97 has reported countless bugs and suggested features drawn from using ReteClock day to day. Those reports helped me see the clock through the eyes of someone who lived with it. Thanks to you, xmha97, ReteClock became a much better product than I first imagined. [#23](https://github.com/rubidus-api/reteclock_apk/issues/23), [#27](https://github.com/rubidus-api/reteclock_apk/issues/27)
+
+Here are others who have contributed a great deal. My heartfelt thanks also go to everyone I could not fit on this list.
 
 - **LightBlackInfinitum** — Asked for custom TTF font support. [#6](https://github.com/rubidus-api/reteclock_apk/issues/6)
 - **aknight2015** — Shared their tablet experience and requested a 12/24-hour choice. [#19](https://github.com/rubidus-api/reteclock_apk/issues/19), [#30](https://github.com/rubidus-api/reteclock_apk/issues/30)

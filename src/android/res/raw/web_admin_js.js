@@ -67,7 +67,7 @@
   // it: a corner resizes, the inside moves, a strip let go of takes the edge it is nearest, and Undo
   // takes the last change back. The arithmetic is the core's — Anchor, Grab, Strips.nearest and
   // LayoutBox.placedOnEdge — said again here, because the page has no other way to it.
-  var fieldNames={hour_minute:'Time',hour:'Hour',minute:'Minute',meridiem:'AM / PM',second:'Seconds',weekday:'Weekday',month_day:'Month and day',year:'Year',weekday_date:'Weekday and date',small_line:'The small line',quote:'Saying',calendar_title:'Calendar title',calendar_weekday:'Calendar weekdays',calendar_day:'Calendar days',calendar:'Month grid',timer:'Timer strip',gap:'Gap'};
+  var fieldNames={analog:'Analog clock',analog_seconds:'Analog clock with seconds',flip:'Flip clock',flip_seconds:'Flip clock with seconds',hour_minute:'Time',hour:'Hour',minute:'Minute',meridiem:'AM / PM',second:'Seconds',weekday:'Weekday',month_day:'Month and day',year:'Year',weekday_date:'Weekday and date',small_line:'The small line',quote:'Saying',calendar_title:'Calendar title',calendar_weekday:'Calendar weekdays',calendar_day:'Calendar days',calendar:'Month grid',timer:'Timer strip',gap:'Gap'};
   var anchorNames=['Top left','Top centre','Top right','Middle left','Middle centre','Middle right','Bottom left','Bottom centre','Bottom right'];
   // What the editor takes a box to be on an axis it leaves to the field: BoxPlan.DEFAULT_HEIGHT_SHARE, and the device editor's two fifths across.
   var NATURAL_WIDTH=0.4,NATURAL_HEIGHT=0.12,layoutMemory={},showBackdrop=true;
@@ -83,17 +83,65 @@
   function along(side,offset,size,extent){return side===0?offset:side===2?extent-size-offset:(extent-size)/2+offset;}
   function offsetOf(side,near,size,extent){return side===0?near:side===2?extent-size-near:near-(extent-size)/2;}
   // Where a box is on the screen, in the screen's own pixels: left, top, width, height.
-  function boxRect(x,s){var a=boxAnchor(x),w=measure(x[4],-1),h=measure(x[5],-1);w=w>0?Math.min(1,w)*s.w:s.w*NATURAL_WIDTH;h=h>0?Math.min(1,h)*s.h:s.h*NATURAL_HEIGHT;return [along(a%3,measure(x[2],0)*s.w,w,s.w),along(Math.floor(a/3),measure(x[3],0)*s.h,h,s.h),w,h];}
-  // The same box sitting at this rectangle, keeping the anchor it had: a drag is not a change of mind about what a box is measured from.
-  function boxOffsets(x,r,s){var a=boxAnchor(x);x[2]=steps(offsetOf(a%3,r[0],r[2],s.w)/s.w);x[3]=steps(offsetOf(Math.floor(a/3),r[1],r[3],s.h)/s.h);}
-  function boxPlace(x,r,s){boxOffsets(x,r,s);x[4]=sizeSteps(r[2]/s.w);x[5]=sizeSteps(r[3]/s.h);}
+  function isAnalog(role){return role==='analog'||role==='analog_seconds';}
+  function isFace(role){return isAnalog(role)||role==='flip'||role==='flip_seconds';}
+  function fieldRoom(x,s){
+    var room={x:0,y:0,w:s.w,h:s.h};
+    if(!isFace(x[0])||!s.preset)return room;
+    var previousEdge=-1;
+    ['timer','quote'].forEach(function(role){
+      var strip=s.preset.boxes.find(function(b){return b[0]===role&&b[8]!=='0'&&boxEdge(b)>=0;});
+      if(!strip)return;
+      var edge=boxEdge(strip);
+      if(role==='quote'){
+        if(edge>1)edge=1;
+        if(edge===previousEdge)edge=1-edge;
+      }
+      previousEdge=edge;
+      var horizontal=edge<2;
+      var fraction=measure(strip[horizontal?5:4],-1);
+      var depth=(horizontal?s.h:s.w)*Math.min(.5,fraction>0?fraction:NATURAL_HEIGHT);
+      depth=Math.min(depth,horizontal?room.h:room.w);
+      if(edge===0)room.y+=depth;
+      if(edge===2)room.x+=depth;
+      if(horizontal)room.h-=depth;else room.w-=depth;
+    });
+    room.w=Math.max(1,Math.round(room.w));room.h=Math.max(1,Math.round(room.h));
+    return room;
+  }
+  function boxRect(x,s){
+    var room=fieldRoom(x,s),a=boxAnchor(x),w=measure(x[4],-1),h=measure(x[5],-1);
+    h=h>0?Math.min(1,h)*room.h:(isFace(x[0])?Math.min(s.w,s.h):s.h)*NATURAL_HEIGHT;
+    var aspect=isAnalog(x[0])?1:x[0]==='flip_seconds'?4:2.6;
+    w=w>0?Math.min(1,w)*room.w:isFace(x[0])?h*aspect:s.w*NATURAL_WIDTH;
+    if(isAnalog(x[0]))w=h=Math.min(w,h);
+    return [room.x+along(a%3,measure(x[2],0)*room.w,w,room.w),
+            room.y+along(Math.floor(a/3),measure(x[3],0)*room.h,h,room.h),w,h];
+  }
+  function boxOffsets(x,r,s){
+    var a=boxAnchor(x),room=fieldRoom(x,s);
+    x[2]=steps(offsetOf(a%3,r[0]-room.x,r[2],room.w)/room.w);
+    x[3]=steps(offsetOf(Math.floor(a/3),r[1]-room.y,r[3],room.h)/room.h);
+  }
+  function boxPlace(x,r,s){
+    var room=fieldRoom(x,s);
+    boxOffsets(x,r,s);x[4]=sizeSteps(r[2]/room.w);x[5]=sizeSteps(r[3]/room.h);
+  }
   // Grab.at: 0 the inside, 1–4 the corners (top left, top right, bottom left, bottom right), -1 nothing. A handle may not eat more than a third of the box.
   function grabAt(r,x,y,reach){var left=r[0],top=r[1],right=r[0]+r[2],bottom=r[1]+r[3],grip=Math.min(reach,Math.min(r[2],r[3])/3);function near(v,t){return v>=t-grip&&v<=t+grip;}
     if(near(x,left)&&near(y,top))return 1;if(near(x,right)&&near(y,top))return 2;if(near(x,left)&&near(y,bottom))return 3;if(near(x,right)&&near(y,bottom))return 4;return x>=left&&x<=right&&y>=top&&y<=bottom?0:-1;}
   // Grab.apply: a box cannot be turned inside out, and nothing leaves the screen.
-  function grabApply(r,grabbed,dx,dy,s,least){function clamp(v,low,high){return high<low?low:v<low?low:v>high?high:v;}
+  function grabApply(r,grabbed,dx,dy,s,least,square){function clamp(v,low,high){return high<low?low:v<low?low:v>high?high:v;}
     if(grabbed===0)return [clamp(r[0]+dx,0,s.w-r[2]),clamp(r[1]+dy,0,s.h-r[3]),r[2],r[3]];
     var left=r[0],top=r[1],right=r[0]+r[2],bottom=r[1]+r[3];
+    if(square){
+      var fromLeft=grabbed===1||grabbed===3,fromTop=grabbed===1||grabbed===2;
+      var fixedX=fromLeft?right:left,fixedY=fromTop?bottom:top;
+      var delta=Math.abs(dx)>=Math.abs(dy)?(fromLeft?-dx:dx):(fromTop?-dy:dy);
+      var limit=Math.min(fromLeft?fixedX:s.w-fixedX,fromTop?fixedY:s.h-fixedY);
+      var side=Math.min(limit,Math.max(least,r[2]+delta));
+      return [fromLeft?fixedX-side:fixedX,fromTop?fixedY-side:fixedY,side,side];
+    }
     if(grabbed===1||grabbed===3)left=clamp(left+dx,0,right-least);else right=clamp(right+dx,left+least,s.w);
     if(grabbed===1||grabbed===2)top=clamp(top+dy,0,bottom-least);else bottom=clamp(bottom+dy,top+least,s.h);
     return [left,top,right-left,bottom-top];}
@@ -107,8 +155,39 @@
   function perCent(v){var f=measure(v,-1);return f<0&&v!==undefined&&parseInt(v,10)===-1?'':(Math.round(f*1000)/10).toFixed(1);}
   function fromPerCent(typed,fallback){var t=String(typed).trim().replace(',','.').replace('%','');if(t==='')return fallback;var n=parseFloat(t);return isNaN(n)?fallback:n/100;}
 
+  function drawFacePreview(c,role,left,top,w,h,ink){
+    var seconds=/_seconds$/.test(role);
+    c.save();
+    c.translate(left+w/2,top+h/2);
+    c.fillStyle=c.strokeStyle=ink;
+    if(isAnalog(role)){
+      var scale=Math.min(w,h)/208;
+      c.scale(scale,scale);
+      function stroke(turn,start,end,weight){
+        c.save();c.rotate(turn*Math.PI*2);c.lineWidth=weight;c.beginPath();
+        c.moveTo(0,-start);c.lineTo(0,-end);c.stroke();c.restore();
+      }
+      for(var i=0;i<60;i++)stroke(i/60,i%15===0?82:i%5===0?87:94,97,i%5===0?3:1);
+      stroke((10+10.5/60)/12,-5,49,7);
+      stroke(10.5/60,-6,74,4);
+      if(seconds)stroke(.5,-11,84,1.5);
+      c.beginPath();c.arc(0,0,4,0,Math.PI*2);c.fill();
+    }else{
+      var digits=seconds?'101030':'1010',width=digits.length*64-4+(digits.length/2-1)*14;
+      var unit=Math.min(w/width,h/100);c.scale(unit,unit);c.translate(-width/2,-50);
+      c.font='bold 74px sans-serif';c.textAlign='center';c.textBaseline='middle';
+      for(var at=0;at<digits.length;at++){
+        c.fillStyle='#222';c.fillRect(0,0,60,100);c.fillStyle=ink;c.fillText(digits[at],30,52);
+        c.fillStyle='#000';c.fillRect(0,49,60,2);c.translate(64,0);
+        if(at%2===1&&at+1<digits.length){c.fillStyle=ink;c.fillRect(4,36,4,4);c.fillRect(4,62,4,4);c.translate(14,0);}
+      }
+    }
+    c.restore();
+  }
+
   function layoutEditor(parent,p,write){
     var s=screenOf(p.way),canvas=node('canvas'),width=p.way==='landscape'?640:360;if(width*s.h/s.w>560)width=Math.round(560*s.w/s.h);
+    s.preset=p;
     canvas.width=width;canvas.height=Math.round(width*s.h/s.w);canvas.setAttribute('aria-label','Layout '+p.name+', '+p.way);
     parent.appendChild(node('p','Drag a box to move it and a corner to resize it; the numbers of the box you last touched are underneath. A timer strip or a saying strip takes the edge you drop it nearest.','hint'));
     // Side by side where there is room: the numbers change under the hand that drags.
@@ -132,7 +211,7 @@
         if(iw>0&&ih>0){c.drawImage(m.picture,(canvas.width-iw*sx)/2,(canvas.height-ih*sy)/2,iw*sx,ih*sy);c.fillStyle='rgba(0,0,0,.333)';c.fillRect(0,0,canvas.width,canvas.height);}}
       p.boxes.forEach(function(x,j){var r=boxRect(x,s),shown=x[8]!=='0',chosen=j===m.sel,left=r[0]*k,top=r[1]*k,w=r[2]*k,h=r[3]*k;
         c.lineWidth=chosen?2:1;c.strokeStyle=!shown?'#555':chosen?'#4db6ac':'#8a8a8a';c.strokeRect(left+.5,top+.5,Math.max(1,w-1),Math.max(1,h-1));
-        c.fillStyle=shown?'#f2f2f2':'#666';c.font=Math.max(9,Math.min(13,h*.5))+'px system-ui,sans-serif';c.fillText(fieldName(x[0])+(x[7]==='1'?' (locked)':''),left+3,top+h-3,Math.max(10,w-6));
+        c.fillStyle=shown?'#f2f2f2':'#666';c.font=Math.max(9,Math.min(13,h*.5))+'px system-ui,sans-serif';if(isFace(x[0]))drawFacePreview(c,x[0],left,top,w,h,c.fillStyle);else c.fillText(fieldName(x[0])+(x[7]==='1'?' (locked)':''),left+3,top+h-3,Math.max(10,w-6));
         if(chosen&&shown&&x[7]!=='1'){c.fillStyle='#4db6ac';[[left,top],[left+w,top],[left,top+h],[left+w,top+h]].forEach(function(q){c.fillRect(q[0]-4,q[1]-4,8,8);});}});}
     function point(e){var r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*s.w,y:(e.clientY-r.top)/r.height*s.h,reach:14/r.width*s.w};}
     canvas.onpointerdown=function(e){var at=point(e);m.sel=-1;grabbed=-1;
@@ -140,7 +219,7 @@
       for(var j=p.boxes.length-1;j>=0;j--){var what=grabAt(boxRect(p.boxes[j],s),at.x,at.y,at.reach);if(what>=0){m.sel=j;grabbed=p.boxes[j][7]==='1'?-1:what;break;}}
       last=at;moved=false;try{canvas.setPointerCapture(e.pointerId);}catch(ignored){}paint();numbers();};
     canvas.onpointermove=function(e){var x=selected();if(!x||grabbed<0||!last)return;var at=point(e),dx=at.x-last.x,dy=at.y-last.y;if(!dx&&!dy)return;
-      if(!moved){remember();moved=true;}boxPlace(x,grabApply(boxRect(x,s),grabbed,dx,dy,s,Math.min(s.w,s.h)*.02),s);last=at;write();paint();};
+      if(!moved){remember();moved=true;}boxPlace(x,grabApply(boxRect(x,s),grabbed,dx,dy,s,Math.min(s.w,s.h)*.02,isAnalog(x[0])),s);last=at;write();paint();};
     canvas.onpointerup=canvas.onpointercancel=function(){var x=selected();
       if(moved&&x&&boxEdge(x)>=0){layOnEdge(x,nearestEdge(boxRect(x,s),s,x[0]!=='quote'),s);write();}
       if(moved)judge();grabbed=-1;last=null;moved=false;paint();numbers();};
@@ -148,13 +227,27 @@
       if(p.boxes.length)select(panel,'Selected field',m.sel,[{value:-1,label:'None'}].concat(p.boxes.map(function(x,j){return {value:j,label:(j+1)+' · '+fieldName(x[0])};})),function(v){m.sel=Number(v);paint();numbers();});
       var x=selected();if(!x)return;
       function edit(fn){return function(v){remember();fn(v);changed();};}
-      select(panel,'Field',x[0],state.boxFields.map(function(f){return {value:f,label:fieldName(f)};}),edit(function(v){x[0]=v;if(!takesAnEdge(x))x[9]='-1';}));
+      select(panel,'Field',x[0].replace(/_seconds$/,''),state.boxFields.filter(function(f){return f!=='analog_seconds'&&f!=='flip_seconds';}).map(function(f){return {value:f,label:fieldName(f)};}),edit(function(v){x[0]=v;if(!takesAnEdge(x))x[9]='-1';}));
+      if(isAnalog(x[0])||x[0]==='flip'||x[0]==='flip_seconds'){
+        input(panel,'Show seconds',/_seconds$/.test(x[0]),'checkbox',edit(function(on){
+          x[0]=x[0].replace(/_seconds$/,'')+(on?'_seconds':'');
+        }));
+      }
       // Another anchor is another way of saying where the box is, not another place: the offsets are worked out again for it.
       select(panel,'Measured from',boxAnchor(x),anchorNames.map(function(n,k){return {value:k,label:n};}),edit(function(v){var r=boxRect(x,s);x[1]=v;boxOffsets(x,r,s);}));
       input(panel,'X %',perCent(x[2]),'text',edit(function(v){x[2]=steps(fromPerCent(v,0));}));
       input(panel,'Y %',perCent(x[3]),'text',edit(function(v){x[3]=steps(fromPerCent(v,0));}));
+      if(isAnalog(x[0])){
+        var room=fieldRoom(x,s),r=boxRect(x,s);
+        input(panel,'Width %',(r[2]*100/room.w).toFixed(1),'text',edit(function(v){
+          var size=Math.min(room.w,room.h,Math.max(1,fromPerCent(v,r[2]/room.w)*room.w));
+          x[4]=sizeSteps(size/room.w);x[5]=sizeSteps(size/room.h);
+        }));
+        input(panel,'Height %',(r[3]*100/room.h).toFixed(1),'text',function(){}).disabled=true;
+      }else{
       input(panel,'Width %',perCent(x[4]),'text',edit(function(v){var f=fromPerCent(v,-1);x[4]=f>0?sizeSteps(f):'-1';})).placeholder='as the field asks';
       input(panel,'Height %',perCent(x[5]),'text',edit(function(v){var f=fromPerCent(v,-1);x[5]=f>0?sizeSteps(f):'-1';})).placeholder='as the field asks';
+      }
       select(panel,'Writing sits inside the box',x[6]===undefined?4:x[6],anchorNames.map(function(n,k){return {value:k,label:n};}),edit(function(v){x[6]=v;}));
       input(panel,'Shown',x[8]!=='0','checkbox',edit(function(v){x[8]=v?'1':'0';}));
       input(panel,'Locked',x[7]==='1','checkbox',edit(function(v){x[7]=v?'1':'0';}));

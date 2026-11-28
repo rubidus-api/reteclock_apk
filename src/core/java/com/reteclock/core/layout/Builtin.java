@@ -4,6 +4,8 @@ import com.reteclock.core.ClockLayout;
 import com.reteclock.core.ClockOptions;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -58,6 +60,68 @@ public final class Builtin {
         scaled.add(rect(FIELD_QUOTE, screenW, screenH,
                 pad, usable, screenW - 2f * pad, Math.max(1f, quoteHeight - pad)));
         return scaled;
+    }
+
+    /** The editable digital starters leave an even border around the automatic arrangement. */
+    public static List<LayoutBox> framed(int w, int h, ClockOptions options) {
+        int margin = Math.round(Math.min(w, h) * .04f);
+        int innerW = Math.max(1, w - margin * 2), innerH = Math.max(1, h - margin * 2);
+        List<LayoutBox> original = of(innerW, innerH, options);
+        if (original == null) return null;
+        List<LayoutBox> result = new ArrayList<LayoutBox>();
+        for (LayoutBox box : original) {
+            float[] bounds = box.rectOn(innerW, innerH, box.widthOn(innerW, innerW),
+                    box.heightOn(innerH, innerH));
+            bounds[0] += margin;
+            bounds[1] += margin;
+            result.add(box.placedAt(bounds, w, h));
+        }
+        return result;
+    }
+
+    /** Station dial and flip desk clock: the reading dominates, with the date on its own line. */
+    public static List<LayoutBox> clockFace(int w, int h, boolean analog) {
+        List<LayoutBox> result = new ArrayList<LayoutBox>();
+        if (analog && w > h) {
+            float side = Math.min(h * .84f, w * .52f);
+            result.add(rect(ClockFace.ANALOG, w, h, w * .29f - side / 2,
+                    (h - side) / 2, side, side));
+            result.add(rect(ClockLayout.ROLE_HOUR_MINUTE, w, h, w * .57f, h * .34f,
+                    w * .38f, h * .22f));
+            result.add(rect(ClockLayout.ROLE_WEEKDAY_DATE, w, h, w * .57f, h * .60f,
+                    w * .38f, h * .09f));
+        } else {
+            float width = analog ? Math.min(w * .86f, h * .65f) : w * .92f;
+            float height = analog ? width : Math.min(h * .55f, width / 2.6f);
+            float top = (h - height - h * .13f) / 2;
+            result.add(rect(analog ? ClockFace.ANALOG : ClockFace.FLIP, w, h,
+                    (w - width) / 2, top, width, height));
+            result.add(rect(ClockLayout.ROLE_WEEKDAY_DATE, w, h, w * .12f,
+                    top + height + h * .045f, w * .76f, h * .075f));
+        }
+        return result;
+    }
+
+    /** A single three-hand dial, optically centred even on a different device. */
+    public static List<LayoutBox> soloDial() {
+        return Collections.singletonList(LayoutBox.of(ClockFace.ANALOG_SECONDS).sized(.92f, .92f));
+    }
+
+    /** Six flip digits and a month. The two blocks share a centreline with a clear gutter. */
+    public static List<LayoutBox> flipAlmanac(int w, int h) {
+        if (w > h) {
+            return Arrays.asList(
+                    rect(ClockFace.FLIP_SECONDS, w, h, w * .04f, h * .25f, w * .50f, h * .50f),
+                    rect(FIELD_CALENDAR, w, h, w * .60f, h * .12f, w * .36f, h * .76f));
+        }
+        float width = w * .88f;
+        float cardHeight = Math.min(width / 4f, h * .21f);
+        float monthHeight = Math.min(width, h * .52f);
+        float gap = Math.min(w, h) * .11f;
+        float top = (h - cardHeight - monthHeight - gap) / 2;
+        return Arrays.asList(
+                rect(ClockFace.FLIP_SECONDS, w, h, (w - width) / 2, top, width, cardHeight),
+                rect(FIELD_CALENDAR, w, h, w * .08f, top + cardHeight + gap, w * .84f, monthHeight));
     }
 
     private static List<LayoutBox> onScreen(int screenW, int screenH, ClockOptions options) {

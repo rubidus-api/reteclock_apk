@@ -120,9 +120,7 @@ public final class BoxPlan {
         // thickness is the size it was given on that axis.
         LayoutBox timerBox = findStrip(boxes, FIELD_TIMER);
         LayoutBox sayingBox = findStrip(boxes, ClockLayout.ROLE_QUOTE);
-        Strips strips = Strips.of(screenW, screenH,
-                edgeOf(timerBox), thicknessOf(timerBox, screenW, screenH),
-                edgeOf(sayingBox), thicknessOf(sayingBox, screenW, screenH));
+        Strips strips = strips(timerBox, sayingBox, screenW, screenH);
         float[] room = strips.content();
 
         if (timerBox != null && strips.timer() != null) {
@@ -143,29 +141,36 @@ public final class BoxPlan {
             }
             // The box's height is the size its field is drawn at: a line of text is as tall as its
             // type. Width is either the box's own or whatever that type needs.
-            float height = box.heightOn(Math.round(room[3]), defaultHeight);
-            float textSize = height;
-            // A field that is a line of several — the weekday with the date, the year with the
-            // seconds — is measured as the line it is, or a box would be sized for its first field.
-            float needed = Line.widest(box.field, options, metrics, textSize,
-                    screenW > screenH);
-            float width = box.widthOn(Math.round(room[2]), needed);
+            float[] rect;
+            float textSize;
+            if (ClockFace.isFace(box.field)) {
+                rect = faceRect(box, room, defaultHeight);
+                textSize = rect[3];
+            } else {
+                float height = box.heightOn(Math.round(room[3]), defaultHeight);
+                textSize = height;
+                // A field that is a line of several — the weekday with the date, the year with the
+                // seconds — is measured as the line it is, or a box would be sized for its first field.
+                float needed = Line.widest(box.field, options, metrics, textSize,
+                        screenW > screenH);
+                float width = box.widthOn(Math.round(room[2]), needed);
 
-            if (needed > width && width > 0f) {
-                float fitted = ClockLayout.shrinkToFit(textSize, needed, width);
-                said.add(new Complaint(SHRUNK, box.field, null,
-                        textSize > 0f ? fitted / textSize : 1f));
-                textSize = fitted;
-            }
-            if (textSize < TOO_SMALL_PX) {
-                said.add(new Complaint(SHRUNK, box.field, null, 0f));
-            }
+                if (needed > width && width > 0f) {
+                    float fitted = ClockLayout.shrinkToFit(textSize, needed, width);
+                    said.add(new Complaint(SHRUNK, box.field, null,
+                            textSize > 0f ? fitted / textSize : 1f));
+                    textSize = fitted;
+                }
+                if (textSize < TOO_SMALL_PX) {
+                    said.add(new Complaint(SHRUNK, box.field, null, 0f));
+                }
 
-            // Placed against what the strips left, then moved into place on the screen. That is
-            // what makes switching a strip on push the clock over rather than draw over it.
-            float[] rect = box.rectOn(Math.round(room[2]), Math.round(room[3]), width, height);
-            rect[0] += room[0];
-            rect[1] += room[1];
+                // Placed against what the strips left, then moved into place on the screen. That is
+                // what makes switching a strip on push the clock over rather than draw over it.
+                rect = box.rectOn(Math.round(room[2]), Math.round(room[3]), width, height);
+                rect[0] += room[0];
+                rect[1] += room[1];
+            }
             if (rect[0] < room[0] - 0.5f || rect[1] < room[1] - 0.5f
                     || rect[0] + rect[2] > room[0] + room[2] + 0.5f
                     || rect[1] + rect[3] > room[1] + room[3] + 0.5f) {
@@ -187,6 +192,36 @@ public final class BoxPlan {
         return new BoxPlan(out, said);
     }
 
+    /** Move between screen pixels in the editors and the content area stored in a layout. */
+    public static float[] contentRoom(List<LayoutBox> boxes, int w, int h) {
+        LayoutBox timer = findStrip(boxes, FIELD_TIMER);
+        LayoutBox quote = findStrip(boxes, ClockLayout.ROLE_QUOTE);
+        return strips(timer, quote, w, h).content();
+    }
+
+    private static Strips strips(LayoutBox timer, LayoutBox quote, int w, int h) {
+        return Strips.of(w, h, edgeOf(timer), thicknessOf(timer, w, h),
+                edgeOf(quote), thicknessOf(quote, w, h));
+    }
+
+    public static float[] faceRect(LayoutBox box, float[] room, float defaultHeight) {
+        int w = Math.round(room[2]), h = Math.round(room[3]);
+        float height = box.heightOn(h, defaultHeight);
+        float aspect = ClockFace.analog(box.field) ? 1f : ClockFace.seconds(box.field) ? 4f : 2.6f;
+        float[] rect = box.rectOn(w, h, box.widthOn(w, height * aspect), height);
+        rect[0] += room[0];
+        rect[1] += room[1];
+        return rect;
+    }
+
+    public static LayoutBox placeFace(LayoutBox box, float[] screenRect, float[] room) {
+        float[] r = screenRect.clone();
+        r[0] -= room[0];
+        r[1] -= room[1];
+        if (ClockFace.analog(box.field)) r[2] = r[3] = Math.min(r[2], r[3]);
+        return box.placedAt(r, Math.max(1, Math.round(room[2])), Math.max(1, Math.round(room[3])));
+    }
+
     /** The first box for this field that says it is a strip, or null when there is none. */
     /**
      * Where this layout puts the timer's strip, or null when it has not reserved an edge for it.
@@ -204,9 +239,7 @@ public final class BoxPlan {
             return null;
         }
         LayoutBox sayingBox = findStrip(boxes, ClockLayout.ROLE_QUOTE);
-        return Strips.of(screenW, screenH,
-                edgeOf(timerBox), thicknessOf(timerBox, screenW, screenH),
-                edgeOf(sayingBox), thicknessOf(sayingBox, screenW, screenH)).timer();
+        return strips(timerBox, sayingBox, screenW, screenH).timer();
     }
 
     private static LayoutBox findStrip(List<LayoutBox> boxes, String field) {

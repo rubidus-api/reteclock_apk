@@ -85,6 +85,10 @@ public final class LayoutBox {
                 Anchor.MIDDLE_CENTRE, false, true);
     }
 
+    public LayoutBox withField(String role) {
+        return new LayoutBox(role, anchor, x, y, width, height, align, locked, shown, edge);
+    }
+
     /** The same box, measured from another anchor and offset. */
     public LayoutBox at(int anchor, float x, float y) {
         return new LayoutBox(field, anchor, x, y, width, height, align, locked, shown, edge);
@@ -162,6 +166,11 @@ public final class LayoutBox {
      * @return left, top, width, height
      */
     public float[] rectOn(int screenW, int screenH, float widthPx, float heightPx) {
+        if (ClockFace.analog(field)) {
+            float side = Math.min(widthPx, heightPx);
+            widthPx = side;
+            heightPx = side;
+        }
         return Anchor.rect(anchor, x * screenW, y * screenH, widthPx, heightPx, screenW, screenH);
     }
 

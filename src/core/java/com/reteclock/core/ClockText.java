@@ -65,7 +65,10 @@ public final class ClockText {
     /** The day this text was made from, which the calendar grid compares against. */
     public final int jdn;
 
+    public final CivilTime civil;
+
     private ClockText(CivilTime time, ClockOptions options) {
+        civil = time;
         jdn = time.jdn;
         // Midnight is twelve in the morning and noon is twelve at midday: the only two hours a
         // twelve-hour clock cannot get by dividing.

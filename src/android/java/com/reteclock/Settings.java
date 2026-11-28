@@ -2454,9 +2454,17 @@ public final class Settings {
             int w = landscape ? longer : shorter;
             int h = landscape ? shorter : longer;
             book = add(book, context.getString(R.string.layout_starter_clock), landscape,
-                    com.reteclock.core.layout.Builtin.of(w, h, plain));
+                    com.reteclock.core.layout.Builtin.framed(w, h, plain));
             book = add(book, context.getString(R.string.layout_starter_calendar), landscape,
-                    com.reteclock.core.layout.Builtin.of(w, h, withGrid));
+                    com.reteclock.core.layout.Builtin.framed(w, h, withGrid));
+            book = add(book, context.getString(R.string.layout_starter_analog), landscape,
+                    com.reteclock.core.layout.Builtin.clockFace(w, h, true));
+            book = add(book, context.getString(R.string.layout_starter_flip), landscape,
+                    com.reteclock.core.layout.Builtin.clockFace(w, h, false));
+            book = add(book, context.getString(R.string.layout_starter_solo), landscape,
+                    com.reteclock.core.layout.Builtin.soloDial());
+            book = add(book, context.getString(R.string.layout_starter_almanac), landscape,
+                    com.reteclock.core.layout.Builtin.flipAlmanac(w, h));
         }
         return book;
     }

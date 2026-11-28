@@ -19,9 +19,9 @@ import android.widget.TextView;
 
 import com.reteclock.core.ClockLayout;
 import com.reteclock.core.ClockOptions;
-import com.reteclock.core.layout.Anchor;
 import com.reteclock.core.layout.BoxPlan;
 import com.reteclock.core.layout.Grab;
+import com.reteclock.core.layout.ClockFace;
 import com.reteclock.core.layout.LayoutBook;
 import com.reteclock.core.layout.LayoutBox;
 import com.reteclock.core.layout.LayoutPreset;
@@ -55,6 +55,7 @@ public final class LayoutEditorActivity extends WebActivity {
      * photograph is under no obligation to be dark enough to read white against — so the picture
      * gives up a little brightness and the editor stays usable. It is a preview, not the clock.
      */
+    private final ClockFacePainter facePainter = new ClockFacePainter();
     private static final int BACKDROP_VEIL = 0x55000000;
     private static final int TEXT_WHITE = 0xFFF2F2F2;
     private static final int TEXT_DIM = 0xFF9A9A9A;
@@ -345,7 +346,12 @@ public final class LayoutEditorActivity extends WebActivity {
                 paint.setStyle(Paint.Style.FILL);
                 paint.setTextSize(Math.max(dp(9), Math.min(dp(13), (bottom - top) * 0.5f)));
                 paint.setColor(box.shown ? TEXT_WHITE : 0xFF666666);
-                c.drawText(label(box.field), left + dp(3), bottom - dp(3), paint);
+                if (ClockFace.isFace(box.field)) {
+                    facePainter.preview(c, box.field, (left + right) / 2, (top + bottom) / 2,
+                            right - left, bottom - top, paint.getColor(), BACKDROP);
+                } else {
+                    c.drawText(label(box.field), left + dp(3), bottom - dp(3), paint);
+                }
 
                 if (i == selected && box.shown && !box.locked) {
                     paint.setColor(ACCENT);
@@ -481,7 +487,10 @@ public final class LayoutEditorActivity extends WebActivity {
         private void drag(float dx, float dy) {
             LayoutBox box = boxes.get(selected);
             float[] was = rectOf(box);
-            float[] now = Grab.apply(was, grabbed, dx, dy, screenW(), screenH(), dp(8));
+            float[] now = ClockFace.analog(box.field)
+                    ? com.reteclock.core.layout.ClockFace.resizeSquare(was, grabbed, dx, dy,
+                            screenW(), screenH(), dp(8))
+                    : Grab.apply(was, grabbed, dx, dy, screenW(), screenH(), dp(8));
             remember();
             boxes.set(selected, write(box, now));
             save();
@@ -505,6 +514,10 @@ public final class LayoutEditorActivity extends WebActivity {
 
     /** Where a box is on the phone's screen, at the size the editor treats as its own. */
     private float[] rectOf(LayoutBox box) {
+        if (ClockFace.isFace(box.field)) {
+            return BoxPlan.faceRect(box, BoxPlan.contentRoom(boxes, screenW(), screenH()),
+                    Math.min(screenW(), screenH()) * BoxPlan.DEFAULT_HEIGHT_SHARE);
+        }
         float width = box.widthOn(screenW(), screenW() * 0.4f);
         float height = box.heightOn(screenH(), screenH() * BoxPlan.DEFAULT_HEIGHT_SHARE);
         return box.rectOn(screenW(), screenH(), width, height);
@@ -518,9 +531,10 @@ public final class LayoutEditorActivity extends WebActivity {
      * anchor the box has rather than the box being re-anchored to wherever it landed.
      */
     private LayoutBox write(LayoutBox box, float[] rect) {
-        float x = Anchor.offsetX(box.anchor, rect[0], rect[2], screenW()) / screenW();
-        float y = Anchor.offsetY(box.anchor, rect[1], rect[3], screenH()) / screenH();
-        return box.at(box.anchor, x, y).sized(rect[2] / screenW(), rect[3] / screenH());
+        if (ClockFace.isFace(box.field)) {
+            return BoxPlan.placeFace(box, rect, BoxPlan.contentRoom(boxes, screenW(), screenH()));
+        }
+        return box.placedAt(rect, screenW(), screenH());
     }
 
     /**
@@ -575,6 +589,7 @@ public final class LayoutEditorActivity extends WebActivity {
         final EditText width = number(form, R.string.layout_number_width, rect[2] / screenW());
         final EditText height = number(form, R.string.layout_number_height, rect[3] / screenH());
 
+        if (ClockFace.analog(box.field)) height.setEnabled(false);
         new AlertDialog.Builder(this)
                 .setTitle(label(box.field))
                 .setView(form)
@@ -587,6 +602,7 @@ public final class LayoutEditorActivity extends WebActivity {
                             read(width, rect[2] / screenW()) * screenW(),
                             read(height, rect[3] / screenH()) * screenH(),
                         };
+                        if (ClockFace.analog(box.field)) wanted[3] = wanted[2] = Math.min(wanted[2], Math.min(screenW(), screenH()));
                         remember();
                         // Through the same door a drag goes through, so a typed number cannot
                         // reach a place a finger could not: nothing off the screen, nothing
