@@ -313,8 +313,11 @@ public final class Settings {
         out.put(KEY_MARKERS, markers(context).text());
         out.put(KEY_DATE_ORDER, dateOrder(context).text());
         out.put(KEY_LAYOUTS, layouts(context).text());
-        out.put(KEY_LAYOUT_SLIDES, slides(context).text());
-        out.put(KEY_LAYOUT_SWIPE, swipe(context).text());
+        // Only rows naming a layout on the shelves: one an earlier version left when its layout was
+        // deleted would make the clock's own backup refused on import (RFC-0019, finding 2).
+        com.reteclock.core.layout.LayoutBook shelves = layouts(context);
+        out.put(KEY_LAYOUT_SLIDES, slides(context).onShelves(shelves).text());
+        out.put(KEY_LAYOUT_SWIPE, swipe(context).onShelves(shelves).text());
         out.put(KEY_SUN_LATITUDE, prefs(context).getString(KEY_SUN_LATITUDE, ""));
         out.put(KEY_SUN_LONGITUDE, prefs(context).getString(KEY_SUN_LONGITUDE, ""));
         out.put(KEY_SUN_PLACE, sunPlace(context));

@@ -177,6 +177,27 @@ public final class LayoutSlides {
         return rows.size() == rows(sideways).size() ? this : with(sideways, rows);
     }
 
+    /**
+     * The list without any row naming a layout the book does not hold, either way up: what is
+     * exported and what a web save of the shelves keeps, so a row an earlier version left behind
+     * never travels in a file that is then refused (RFC-0019, finding 2).
+     */
+    public LayoutSlides onShelves(LayoutBook book) {
+        LayoutSlides out = this;
+        for (boolean sideways : new boolean[] {false, true}) {
+            java.util.Set<String> shelf = new java.util.HashSet<String>();
+            for (int i = 0; i < book.size(sideways); i++) {
+                shelf.add(book.get(sideways, i).name);
+            }
+            for (Slide row : rows(sideways)) {
+                if (!shelf.contains(row.layout)) {
+                    out = out.without(sideways, row.layout);
+                }
+            }
+        }
+        return out;
+    }
+
     // ---- what is in force -----------------------------------------------------------------------
 
     /** The slide in force at this instant, or null when slides are off or nothing is playable. */

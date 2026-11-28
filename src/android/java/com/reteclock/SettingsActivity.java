@@ -976,6 +976,10 @@ public class SettingsActivity extends WebActivity {
         final SettingsPackage.Preview chosen = pendingImport;
         final Set<String> sections = new HashSet<String>(importSections);
         final boolean[] files = importFiles.clone();
+        // Taken off the screen before the job starts: the job deletes its staged folder, and a
+        // rotation meanwhile would otherwise hand the next screen a preview of nothing.
+        pendingImport = null;
+        rebuildImportSection();
         work.start(R.string.carry_working, new SettingsWork.Job<SettingsPackage.Result>() {
             @Override
             public SettingsPackage.Result run() {
@@ -2075,15 +2079,6 @@ public class SettingsActivity extends WebActivity {
         importImage(uri, true);
     }
 
-    /** The rule a settings package is checked by, asked of a file the picker brought in. */
-    private boolean passesPackageCheck(String kind, java.io.File file, String name) {
-        try {
-            WebImports.validateMedia(this, kind, file, name);
-            return true;
-        } catch (IOException refused) {
-            return false;
-        }
-    }
 
     /** Brings one picture in; {@code alone} decides whether it reports and redraws by itself. */
     private boolean importImage(Uri uri, boolean alone) {
@@ -2107,10 +2102,9 @@ public class SettingsActivity extends WebActivity {
             return false;
         }
         // Whether the file is an image this device can draw is something only decoding can say,
-        // so it is asked now, while the file can still be thrown away. The package check is
-        // asked too, so a backup of this library imports again (RFC-0019, finding 3).
-        if (!passesPackageCheck("pictures", store.file(stored), stored)
-                || BackgroundImage.load(store.file(stored)) == null) {
+        // so it is asked now, while the file can still be thrown away. (A package is checked
+        // more loosely than it was, so that whatever this accepts re-imports: RFC-0019, 3.)
+        if (BackgroundImage.load(store.file(stored)) == null) {
             store.delete(stored);
             if (alone) {
                 toast(getString(R.string.settings_background_rejected));
@@ -2387,8 +2381,7 @@ public class SettingsActivity extends WebActivity {
 
         // Whether the file is really a font is something only the platform can say. Ask it now,
         // while the file can still be thrown away, rather than leaving a dud in the library.
-        if (!passesPackageCheck("fonts", library.file(stored), stored)
-                || !usableFont(library.file(stored))) {
+        if (!usableFont(library.file(stored))) {
             library.delete(stored);
             toast(getString(R.string.settings_font_rejected));
             return;

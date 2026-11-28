@@ -26,7 +26,8 @@ public final class WebMedia {
         int frames=0;long pixels=0;
         while(in.getFilePointer()<in.length()) {
             int block=in.readUnsignedByte();
-            if(block==0x3b){if(frames==0||in.getFilePointer()!=in.length())throw new Refused("Invalid GIF trailer");return;}
+            // Bytes after the trailer are ignored, as every decoder ignores them (RFC-0019, finding 3).
+            if(block==0x3b){if(frames==0)throw new Refused("Invalid GIF trailer");return;}
             if(block==0x21){in.readUnsignedByte();blocks(in);continue;}
             if(block!=0x2c)throw new Refused("Invalid GIF block");
             int left=u16(in),top=u16(in),w=u16(in),h=u16(in);packed=in.readUnsignedByte();
@@ -35,7 +36,8 @@ public final class WebMedia {
             if((packed&128)!=0)skip(in,3L*(1<<((packed&7)+1)));
             int code=in.readUnsignedByte();if(code<2||code>8)throw new Refused("Invalid GIF code size");blocks(in);
         }
-        throw new Refused("Truncated GIF");
+        // A file that stops after whole frames plays them, in the picker and on the clock.
+        if(frames==0)throw new Refused("Truncated GIF");
     }
     private static void blocks(RandomAccessFile in)throws IOException {
         int size;while((size=in.readUnsignedByte())!=0)skip(in,size);

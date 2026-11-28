@@ -116,6 +116,23 @@ public final class LayoutSwipe {
         return rows.removeAll(Collections.singleton(layout)) ? with(sideways, rows) : this;
     }
 
+    /** The list without any row naming a layout the book does not hold (RFC-0019, finding 2). */
+    public LayoutSwipe onShelves(LayoutBook book) {
+        LayoutSwipe out = this;
+        for (boolean sideways : new boolean[] {false, true}) {
+            java.util.Set<String> shelf = new java.util.HashSet<String>();
+            for (int i = 0; i < book.size(sideways); i++) {
+                shelf.add(book.get(sideways, i).name);
+            }
+            for (String row : rows(sideways)) {
+                if (!shelf.contains(row)) {
+                    out = out.without(sideways, row);
+                }
+            }
+        }
+        return out;
+    }
+
     // ---- where a swipe lands --------------------------------------------------------------------
 
     /**

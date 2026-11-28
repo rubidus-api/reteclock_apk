@@ -309,17 +309,10 @@ final class WebAdmin {
     private static void refresh(){for(Object host:new ArrayList<Object>(HOSTS)){if(host instanceof WebActivity)((WebActivity)host).webSettingsChanged();else if(host instanceof ClockDreamService)((ClockDreamService)host).webSettingsChanged();}}
     /** Rows of the timed and swipe lists that name a layout the new shelves no longer hold. */
     private static void pruneLists(Map<String,String> valid){
+        // Only the stored lists: a list the batch carries itself is checked row by row and refused, never pruned.
         LayoutBook book=LayoutBook.parse(valid.get("layouts"));
-        LayoutSlides slides=valid.containsKey("layout_slides")?LayoutSlides.parse(valid.get("layout_slides")):Settings.slides(app);
-        LayoutSwipe swipe=valid.containsKey("layout_swipe")?LayoutSwipe.parse(valid.get("layout_swipe")):Settings.swipe(app);
-        String slidesBefore=slides.text(),swipeBefore=swipe.text();
-        for(boolean sideways:new boolean[]{false,true}){
-            Set<String> shelf=new HashSet<String>();for(int i=0;i<book.size(sideways);i++)shelf.add(book.get(sideways,i).name);
-            for(LayoutSlides.Slide row:slides.rows(sideways))if(!shelf.contains(row.layout))slides=slides.without(sideways,row.layout);
-            for(String row:swipe.rows(sideways))if(!shelf.contains(row))swipe=swipe.without(sideways,row);
-        }
-        if(!slides.text().equals(slidesBefore))valid.put("layout_slides",slides.text());
-        if(!swipe.text().equals(swipeBefore))valid.put("layout_swipe",swipe.text());
+        if(!valid.containsKey("layout_slides")){LayoutSlides slides=Settings.slides(app),kept=slides.onShelves(book);if(!kept.text().equals(slides.text()))valid.put("layout_slides",kept.text());}
+        if(!valid.containsKey("layout_swipe")){LayoutSwipe swipe=Settings.swipe(app),kept=swipe.onShelves(book);if(!kept.text().equals(swipe.text()))valid.put("layout_swipe",kept.text());}
     }
     private static void preparePictures(){CONTROL.execute(new Runnable(){public void run(){PreparedImages.prepareAll(app);MAIN.post(new Runnable(){public void run(){refresh();}});}});}
     private static void requireSound(String name)throws IOException{if(!name.isEmpty()&&Settings.sounds(app).file(name)==null)throw new IOException("Sound is unavailable");}
