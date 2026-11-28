@@ -1,4 +1,4 @@
-[한국어](README.ko.md) | **English** — **reteclock v0.58.0** — [Pages](https://rubidus-api.github.io/reteclock_apk/) — [APK(Android 2.3+)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.58.0/reteclock-0.58.0.apk) · [F-Droid](https://f-droid.org/packages/com.reteclock/)
+[한국어](README.ko.md) | **English** — **reteclock v0.59.0** — [Pages](https://rubidus-api.github.io/reteclock_apk/) — [APK(Android 2.3+)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.59.0/reteclock-0.59.0.apk) · [F-Droid](https://f-droid.org/packages/com.reteclock/)
 
 # ReteClock
 
