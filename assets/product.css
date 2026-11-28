@@ -50,3 +50,4 @@ main h2 {font-size:1.1rem; margin-bottom:4px}
 .shots figcaption {font-size:.9em; color:var(--muted); margin-top:4px}
 @media(max-width:600px){:root:not([data-layout="desktop"]) .shots {grid-template-columns:repeat(2,minmax(0,1fr))}}
 :root[data-layout="mobile"] .shots {grid-template-columns:repeat(2,minmax(0,1fr))}
+.features article.wide {grid-column:1 / -1; padding:10px 12px; border:1px solid var(--line-strong); background:var(--bg2)}
