@@ -178,6 +178,18 @@ public final class WebSettingsActivity extends WebActivity {
                 }
             }
         });
+        // RFC-0018: saved the moment it is touched, and live servers follow at once.
+        final CheckBox neighbours = new CheckBox(this);
+        neighbours.setText(R.string.web_neighbours);
+        neighbours.setChecked(WebAdmin.neighbours(this));
+        neighbours.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                WebAdmin.neighbours(WebSettingsActivity.this, neighbours.isChecked());
+            }
+        });
+        body.addView(neighbours);
+        body.addView(note(R.string.web_neighbours_note, GREY));
         Button stop = new Button(this);
         stop.setText(R.string.web_stop);
         body.addView(stop);

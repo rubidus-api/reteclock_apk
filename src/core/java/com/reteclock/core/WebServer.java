@@ -13,6 +13,8 @@ public final class WebServer {
     public static final class Response {
         public final int status; public final String type; public final byte[] bytes; public final File file;
         public String download; public Runnable cleanup;
+        /** Extra header lines, each ending in CRLF; and a page policy other than the admin page's. */
+        String extra=""; String policy=null;
         private Response(int status,String type,byte[] bytes,File file){this.status=status;this.type=type;this.bytes=bytes;this.file=file;}
         public static Response text(int status,String text)throws IOException{return new Response(status,"text/plain; charset=utf-8",text.getBytes("UTF-8"),null);}
         public static Response data(String type,byte[] bytes){return new Response(200,type,bytes,null);}
@@ -57,6 +59,32 @@ public final class WebServer {
     public String authority(){String a=listener.getInetAddress().getHostAddress().replace("%","%25");return (a.indexOf(':')>=0?"["+a+"]":a)+":"+port();}
     public String csrf(){return token;}
     public void invalidateSessions(){sessions.revoke();}
+    /**
+     * RFC-0018: whether a page served by a neighbouring clock may sign in here. Off unless the
+     * owner turns it on; read on every request, so a change needs no restart.
+     */
+    private volatile boolean neighbours;
+    public void allowNeighbours(boolean on){neighbours=on;}
+    /** The headers a preflight may ask for: exactly those a signed request sends. */
+    static final String CORS_HEADERS="content-type, x-auth-session, x-auth-counter, x-auth-head, x-auth-proof, x-csrf-token, x-settings-revision";
+    /** The manager page's policy: the admin page's, except that it may connect to other clocks. */
+    static final String MANAGER_POLICY="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+    /**
+     * A neighbour is an http:// origin written as a literal IPv4 address — never a name, which could
+     * be rebound — that the clock's own network check accepts. "null", https, paths, IPv6 and other
+     * networks are not neighbours.
+     */
+    private boolean neighbour(String origin) {
+        if(!neighbours)return false;
+        // Parsed here and built with getByAddress: nothing that is not four numbers ever reaches the
+        // resolver, which could otherwise look a name up — the clock opens no connection of its own.
+        java.util.regex.Matcher m=java.util.regex.Pattern.compile("http://([0-9]{1,3})\\.([0-9]{1,3})\\.([0-9]{1,3})\\.([0-9]{1,3})(?::([0-9]{1,5}))?").matcher(origin);
+        if(!m.matches())return false;
+        if(m.group(5)!=null&&Integer.parseInt(m.group(5))>65535)return false;
+        byte[] address=new byte[4];
+        for(int i=0;i<4;i++){int octet=Integer.parseInt(m.group(i+1));if(octet>255)return false;address[i]=(byte)octet;}
+        try{return peers.allows(InetAddress.getByAddress(address));}catch(Exception invalid){return false;}
+    }
     private boolean authorityAllowed(String value) {
         if(value.equals(authority()))return true;
         if(listener.getInetAddress().getAddress().length!=16||!value.endsWith(":"+port())
@@ -134,7 +162,7 @@ public final class WebServer {
         ScheduledFuture<?> deadline;
         try{deadline=deadlines.schedule(new Runnable(){public void run(){drop(socket);}},120,TimeUnit.SECONDS);}
         catch(RejectedExecutionException stopped){drop(socket);return;}
-        Response response=null;
+        Response response=null;String corsOrigin=null;
         try {
             BufferedInputStream in=new BufferedInputStream(socket.getInputStream());
             String peer=socket.getInetAddress().getHostAddress();
@@ -154,16 +182,25 @@ public final class WebServer {
                 try{r=WebHttp.readHead(in);}catch(IOException unreadable){note(socket,Contact.UNREADABLE,"");throw unreadable;}
                 final WebHttp.Request owned=r;
                 r.live=new WebHttp.Live(){public boolean get(){return !closed&&!socket.isClosed()&&(owned.session==null||sessions.alive(owned.session));}};
-                String host=r.header("host"),origin=r.header("origin");
+                String host=r.header("host"),origin=r.header("origin");boolean fromNeighbour=false;
                 if(!authorityAllowed(host)){
                     note(socket,Contact.OTHER_ADDRESS,host);
                     response=Response.text(403,"Open the clock by the address it shows on its Web administration page (http://"+authority()+"/), not as "+(host.matches("[A-Za-z0-9.:\\[\\]%_-]{1,80}")?host:"another name")+".");
-                } else if(!origin.isEmpty()&&(!origin.startsWith("http://")||!authorityAllowed(origin.substring(7)))) {
+                } else if(!origin.isEmpty()&&(!origin.startsWith("http://")||!authorityAllowed(origin.substring(7)))&&!(fromNeighbour=neighbour(origin))) {
                     note(socket,Contact.OTHER_ADDRESS,"");
                     response=Response.text(403,"Local origin required");
                 } else {
                     note(socket,Contact.ANSWERED,"");
-                    if(r.method.equals("GET")&&(r.target.equals("/")||r.target.equals("/app.js")||r.target.equals("/app.css")||r.target.equals("/crypto.js")))response=handler.handle(r,in);
+                    if(fromNeighbour)corsOrigin=origin;
+                    if(r.method.equals("OPTIONS")){
+                        // Only a neighbour's preflight is answered; it reaches no handler.
+                        if(!fromNeighbour)response=Response.text(403,"Local origin required");
+                        else{response=new Response(204,"text/plain; charset=utf-8",new byte[0],null);
+                            response.extra="Access-Control-Allow-Methods: GET, POST\r\nAccess-Control-Allow-Headers: "+CORS_HEADERS+"\r\nAccess-Control-Max-Age: 600\r\n"
+                                +(r.header("access-control-request-private-network").equals("true")?"Access-Control-Allow-Private-Network: true\r\n":"");}
+                    }
+                    else if(r.method.equals("GET")&&(r.target.equals("/manager")||r.target.equals("/manager.js"))){response=handler.handle(r,in);response.policy=MANAGER_POLICY;}
+                    else if(r.method.equals("GET")&&(r.target.equals("/")||r.target.equals("/app.js")||r.target.equals("/app.css")||r.target.equals("/crypto.js")))response=handler.handle(r,in);
                     else if(r.method.equals("POST")&&(r.target.equals("/auth/challenge")||r.target.equals("/auth/login")))response=login(r,in,peer);
                     else response=protectedRequest(r,in);
                 }
@@ -176,14 +213,15 @@ public final class WebServer {
         } catch(Exception bad) {
             try{response=Response.text(400,"Request or file rejected");}catch(IOException ignored){}
         }
+        if(response!=null&&corsOrigin!=null)response.extra+="Access-Control-Allow-Origin: "+corsOrigin+"\r\nVary: Origin\r\n";
         try {if(response!=null)write(socket.getOutputStream(),response);}catch(IOException disconnected){}
         finally{if(response!=null&&response.cleanup!=null)response.cleanup.run();deadline.cancel(false);drop(socket);}
     }
     private static void write(OutputStream out,Response r)throws IOException {
         long size=r.file==null?r.bytes.length:r.file.length();
-        StringBuilder h=new StringBuilder("HTTP/1.1 ").append(r.status).append(' ').append(r.status==200?"OK":r.status==401?"Unauthorized":r.status==403?"Forbidden":r.status==409?"Conflict":r.status==429?"Too Many Requests":r.status==503?"Service Unavailable":r.status==507?"Insufficient Storage":"Bad Request")
+        StringBuilder h=new StringBuilder("HTTP/1.1 ").append(r.status).append(' ').append(r.status==200?"OK":r.status==204?"No Content":r.status==401?"Unauthorized":r.status==403?"Forbidden":r.status==409?"Conflict":r.status==429?"Too Many Requests":r.status==503?"Service Unavailable":r.status==507?"Insufficient Storage":"Bad Request")
             .append("\r\nContent-Type: ").append(r.type).append("\r\nContent-Length: ").append(size)
-            .append("\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'\r\n");
+            .append("\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: ").append(r.policy!=null?r.policy:"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'").append("\r\n").append(r.extra);
         
         if(r.download!=null&&r.download.matches("[A-Za-z0-9_.-]+"))h.append("Content-Disposition: attachment; filename=\"").append(r.download).append("\"\r\n");
         out.write(h.append("\r\n").toString().getBytes("US-ASCII"));

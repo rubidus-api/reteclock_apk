@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ReteClock bulk manager</title><link rel="stylesheet" href="/app.css"><script src="/crypto.js" defer></script><script src="/manager.js" defer></script></head>
+<body><header><h1>ReteClock <small>bulk manager (experimental)</small></h1><p>This page comes from one clock, but everything else happens in this browser: it signs in to each clock you tick and uploads the same settings file to each, one after another. A clock answers only if its web administration is running and, on its Web administration page, <em>Let the bulk manager on another clock sign in here</em> is on. Use a trusted local network; HTTP does not encrypt.</p></header>
+<main>
+<section class="card"><h2>1. Clocks</h2>
+<p>One section per clock, with its address as the clock shows it: the numbers and the port, such as <code>192.0.2.21:8080</code>. Names (<code>clock.local</code>) are refused by the clocks. Keep this text somewhere: next time, paste it back here. It never holds the password.</p>
+<textarea id="list" rows="12" spellcheck="false" aria-label="Clock list in INI form"></textarea>
+<div class="actions"><button id="read" type="button">Read the list</button><button id="add-here" type="button">Add this clock</button></div>
+<div class="scroll"><table id="clocks"><thead><tr><th>Send</th><th>Clock</th><th>Address</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+<div class="actions"><button id="all" type="button">Tick all</button><button id="none" type="button">Tick none</button></div>
+</section>
+<section class="card"><h2>2. Sign in and send</h2>
+<form id="send" autocomplete="off">
+<label>Administrator ID<input id="user" autocomplete="username" maxlength="64"></label>
+<label>Password<input id="password" type="password" autocomplete="current-password"></label>
+<label>Settings file (ZIP or INI)<input id="file" type="file" accept=".zip,.ini,.txt"></label>
+<p>The same ID and password are used for every ticked clock. The password is asked for each time and forgotten when the run ends. Five wrong passwords make a clock refuse this computer for half a minute, so a failed sign-in is not retried.</p>
+<div class="actions"><button id="check" type="button">Check the ticked clocks</button><button id="upload" type="submit">Upload to the ticked clocks</button></div>
+</form></section>
+<p id="message" role="status" aria-live="polite"></p>
+</main><footer>An upload replaces the settings the file holds on each clock, as an import on the clock's own page does, and stops a running timer.</footer></body></html>

@@ -38,7 +38,7 @@ public final class WebHttp {
         String line=line(in, 4096, budget);
         String[] first=line.split(" ", -1);
         if (first.length!=3 || !(first[2].equals("HTTP/1.1") || first[2].equals("HTTP/1.0"))
-                || !(first[0].equals("GET") || first[0].equals("POST"))
+                || !(first[0].equals("GET") || first[0].equals("POST") || first[0].equals("OPTIONS"))
                 || !first[1].startsWith("/") || first[1].startsWith("//")
                 || first[1].length()>2048 || first[1].indexOf('#')>=0 || first[1].indexOf('\\')>=0)
             throw new IOException("Invalid request");

@@ -1,0 +1,1 @@
+Bulk manager (experimental): any clock serves a page at /manager from which a browser signs in to the ticked clocks in a plain-text list and uploads one settings INI or ZIP to all of them. Each clock takes part only after "Let the bulk manager on another clock sign in here" is ticked on its Web administration page (off by default).

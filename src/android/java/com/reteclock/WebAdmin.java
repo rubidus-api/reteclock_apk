@@ -61,6 +61,13 @@ final class WebAdmin {
     }
     static void leave(Object host){HOSTS.remove(host);if(!wanted()){MAIN.removeCallbacks(STOP);MAIN.postDelayed(STOP,500);}}
     static SharedPreferences account(Context c){return c.getSharedPreferences("web_admin",Context.MODE_PRIVATE);}
+    /**
+     * RFC-0018: whether the bulk manager on another clock may sign in here. Kept beside the account,
+     * which is never exported, so no settings package can turn it on or off; off by default.
+     */
+    static boolean neighbours(Context c){return account(c).getBoolean("neighbours",false);}
+    static void neighbours(Context c,boolean on){account(c).edit().putBoolean("neighbours",on).commit();
+        synchronized(SERVERS){for(WebServer s:SERVERS)s.allowNeighbours(on);}}
     static String stateText(){return status;}
     /**
      * The addresses to open, for the device page's rows: kind and URL, IPv4 first, then IPv6.
@@ -160,7 +167,7 @@ final class WebAdmin {
                         final WebServer[] holder=new WebServer[1];
                         WebServer s=new WebServer(a,port,auth,new WebServer.Handler(){public WebServer.Response handle(WebHttp.Request r,InputStream in)throws Exception{return route(r,in,holder[0]);}},
                                 new WebServer.Peers(){public boolean allows(InetAddress peer){return localPeer(a,peer);}},app.getCacheDir());
-                        holder[0]=s;made.add(s);if(!a.isLoopbackAddress())message.append("http://").append(s.authority()).append("/\n");
+                        holder[0]=s;s.allowNeighbours(neighbours(app));made.add(s);if(!a.isLoopbackAddress())message.append("http://").append(s.authority()).append("/\n");
                         last=null;break;
                     }catch(IOException rejected){
                         last=rejected;
@@ -202,6 +209,9 @@ final class WebAdmin {
             if(path.equals("/"))return WebServer.Response.data("text/html; charset=utf-8",asset(R.raw.web_admin_html));
             if(path.equals("/app.js"))return WebServer.Response.data("application/javascript; charset=utf-8",asset(R.raw.web_admin_js));
             if(path.equals("/crypto.js"))return WebServer.Response.data("application/javascript; charset=utf-8",asset(R.raw.web_admin_crypto));
+            // RFC-0018: the bulk manager. Only the page; the browser does the signing in and sending.
+            if(path.equals("/manager"))return WebServer.Response.data("text/html; charset=utf-8",asset(R.raw.web_manager_html));
+            if(path.equals("/manager.js"))return WebServer.Response.data("application/javascript; charset=utf-8",asset(R.raw.web_manager_js));
             if(path.equals("/app.css"))return WebServer.Response.data("text/css; charset=utf-8",asset(R.raw.web_admin_css));
             if(path.equals("/state"))return ui(new Task<WebServer.Response>(){public WebServer.Response run()throws Exception{if(!r.active())throw new IOException("Request expired or server stopped");return json(snapshot(server.csrf()));}});
             if(path.equals("/export"))return WebImports.export(app,query);
