@@ -21,7 +21,7 @@ These preset screenshots were taken on Android 4.4.2.
 | **Clock**<br><img src="https://rubidus-api.github.io/reteclock_apk/screenshots/skins/clock-wide.png" width="240" alt="Clock"> | **Station dial**<br><img src="https://rubidus-api.github.io/reteclock_apk/screenshots/skins/station_dial-wide.png" width="240" alt="Station dial"> | **Flip desk**<br><img src="https://rubidus-api.github.io/reteclock_apk/screenshots/skins/flip_desk-wide.png" width="240" alt="Flip desk"> |
 | **Clock with month**<br><img src="https://rubidus-api.github.io/reteclock_apk/screenshots/skins/clock_with_month-wide.png" width="240" alt="Clock with month"> | **Solo dial**<br><img src="https://rubidus-api.github.io/reteclock_apk/screenshots/skins/solo_dial-wide.png" width="240" alt="Solo dial"> | **Flip almanac**<br><img src="https://rubidus-api.github.io/reteclock_apk/screenshots/skins/flip_almanac-wide.png" width="240" alt="Flip almanac"> |
 
-[See the portrait layouts](https://rubidus-api.github.io/reteclock_apk/#designs) · [Choose and edit layouts](docs/topics/layouts.md)
+[See the portrait layouts](https://rubidus-api.github.io/reteclock_apk/#features) · [Choose and edit layouts](docs/topics/layouts.md)
 
 ## How different traditions read the date and time
 

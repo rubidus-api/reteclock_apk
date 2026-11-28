@@ -11,4 +11,4 @@
 
 **Solo dial**은 정사각형 문자판을 블록 안에 맞춰 그린다. 초침은 블록의 **Show seconds**에서 켜거나 끈다. **Flip desk**의 플립 블록은 초 표시를 켜면 네 자리에서 여섯 자리로 바뀐다. 바뀌는 숫자만 접힌다.
 
-[프리셋 가로·세로 스크린샷](https://rubidus-api.github.io/reteclock_apk/ko.html#designs) · [사용 설명서](https://rubidus-api.github.io/reteclock_apk/ko/)
+[프리셋 가로·세로 스크린샷](https://rubidus-api.github.io/reteclock_apk/ko.html#features) · [사용 설명서](https://rubidus-api.github.io/reteclock_apk/ko/)

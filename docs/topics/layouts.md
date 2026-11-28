@@ -11,4 +11,4 @@ Press and hold the clock and open **Layout**. Choose an arrangement independentl
 
 **Solo dial** fits a square dial inside its block. Use **Show seconds** to add or remove the second hand. On the flip block in **Flip desk**, the same switch changes the display from four digits to six. Only the digits that change turn over.
 
-[Portrait and landscape screenshots](https://rubidus-api.github.io/reteclock_apk/#designs) · [User manual](https://rubidus-api.github.io/reteclock_apk/en/)
+[Portrait and landscape screenshots](https://rubidus-api.github.io/reteclock_apk/#features) · [User manual](https://rubidus-api.github.io/reteclock_apk/en/)

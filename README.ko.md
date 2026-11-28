@@ -21,7 +21,7 @@
 | **Clock**<br><img src="https://rubidus-api.github.io/reteclock_apk/screenshots/skins/clock-wide.png" width="240" alt="Clock"> | **Station dial**<br><img src="https://rubidus-api.github.io/reteclock_apk/screenshots/skins/station_dial-wide.png" width="240" alt="Station dial"> | **Flip desk**<br><img src="https://rubidus-api.github.io/reteclock_apk/screenshots/skins/flip_desk-wide.png" width="240" alt="Flip desk"> |
 | **Clock with month**<br><img src="https://rubidus-api.github.io/reteclock_apk/screenshots/skins/clock_with_month-wide.png" width="240" alt="Clock with month"> | **Solo dial**<br><img src="https://rubidus-api.github.io/reteclock_apk/screenshots/skins/solo_dial-wide.png" width="240" alt="Solo dial"> | **Flip almanac**<br><img src="https://rubidus-api.github.io/reteclock_apk/screenshots/skins/flip_almanac-wide.png" width="240" alt="Flip almanac"> |
 
-[세로 화면 보기](https://rubidus-api.github.io/reteclock_apk/ko.html#designs) · [배치 선택과 편집](docs/topics/layouts.ko.md)
+[세로 화면 보기](https://rubidus-api.github.io/reteclock_apk/ko.html#features) · [배치 선택과 편집](docs/topics/layouts.ko.md)
 
 ## 여러 전통이 날짜와 하루를 읽는 방법
 
