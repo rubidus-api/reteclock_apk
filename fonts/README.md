@@ -1,7 +1,7 @@
 # Web fonts
 
 The `.woff2` files here are the fonts below cut down to the characters this manual uses
-(scriptor_kit's `webfonts.py` makes them; do not edit them by hand). Each keeps its own copyright and
+(`webfonts.py` makes them; do not edit them by hand). Each keeps its own copyright and
 licence records.
 
 | Files | Font | Licence |
