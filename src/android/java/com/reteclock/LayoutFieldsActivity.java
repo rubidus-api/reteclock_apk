@@ -276,11 +276,17 @@ public final class LayoutFieldsActivity extends WebActivity {
                 // band the width of the screen says nothing, and its place is the edge itself.
                 card.addView(subheading(getString(R.string.layout_field_edge)));
                 card.addView(edgeRow(which));
+                if (!box.isStrip() && ClockLayout.ROLE_QUOTE.equals(box.field)) {
+                    // A saying that takes no edge is a box like the others, and has a place.
+                    card.addView(placeRows(which, null));
+                }
                 list.addView(card);
                 continue;
             }
 
-            card.addView(numbers(which));
+            EditText[] corner = new EditText[2];
+            card.addView(numbers(which, corner));
+            card.addView(placeRows(which, corner));
             card.addView(alignRows(which));
             list.addView(card);
         }
@@ -574,6 +580,16 @@ public final class LayoutFieldsActivity extends WebActivity {
     }
 
     private View action(int label, final int op) {
+        return press(label, new Runnable() {
+            @Override
+            public void run() {
+                apply(op);
+            }
+        });
+    }
+
+    /** One of several equal buttons on a line. */
+    private View press(int label, final Runnable onPress) {
         TextView button = new TextView(this);
         button.setText(label);
         button.setTextColor(ACCENT);
@@ -593,7 +609,7 @@ public final class LayoutFieldsActivity extends WebActivity {
         button.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                apply(op);
+                onPress.run();
             }
         });
         return button;
@@ -651,9 +667,14 @@ public final class LayoutFieldsActivity extends WebActivity {
             moved = com.reteclock.core.layout.Align.sameSize(rects);
         }
 
-        for (int i = 0; i < which.size(); i++) {
-            int at = which.get(i).intValue();
-            all.set(at, place(all.get(at), moved[i]));
+        // The strips first: what is left for the others depends on how thick they come out.
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i < which.size(); i++) {
+                int at = which.get(i).intValue();
+                if (all.get(at).isStrip() == (pass == 0)) {
+                    all.set(at, place(all, all.get(at), moved[i]));
+                }
+            }
         }
         write(all);
         list.post(new Runnable() {
@@ -672,30 +693,13 @@ public final class LayoutFieldsActivity extends WebActivity {
      * out here from the box alone would print a number that is not what is drawn, which is worse
      * than printing nothing. So the plan is asked, exactly as the clock asks it.
      */
-    private LayoutBox place(LayoutBox box, float[] r) {
-        return ClockFace.isFace(box.field)
-                ? BoxPlan.placeFace(box, r, BoxPlan.contentRoom(boxes(), screenW(), screenH()))
-                : box.placedAt(r, screenW(), screenH());
+    private LayoutBox place(List<LayoutBox> all, LayoutBox box, float[] r) {
+        return BoxPlan.place(all, box, r, screenW(), screenH());
     }
 
     private float[] rectOf(LayoutBox box) {
-        if (ClockFace.isFace(box.field)) {
-            return BoxPlan.faceRect(box, BoxPlan.contentRoom(boxes(), screenW(), screenH()),
-                    Math.min(screenW(), screenH()) * BoxPlan.DEFAULT_HEIGHT_SHARE);
-        }
-        com.reteclock.core.layout.BoxPlan plan = com.reteclock.core.layout.BoxPlan.of(
-                boxes(), screenW(), screenH(), Settings.options(this), measurer());
-        for (com.reteclock.core.layout.BoxPlan.Placed placed : plan.placed()) {
-            if (placed.field.equals(box.field)) {
-                return placed.rect;
-            }
-        }
-        // Hidden boxes are not placed at all, and still have to show their numbers: they are what
-        // the box will be when it comes back.
-        float width = box.widthOn(screenW(), screenW() * 0.4f);
-        float height = box.heightOn(screenH(),
-                screenH() * com.reteclock.core.layout.BoxPlan.DEFAULT_HEIGHT_SHARE);
-        return box.rectOn(screenW(), screenH(), width, height);
+        return BoxPlan.rectOf(boxes(), box, screenW(), screenH(), Settings.options(this),
+                measurer());
     }
 
     /** How glyphs are measured for the plan: this screen draws no clock, so a bare paint will do. */
@@ -780,13 +784,82 @@ public final class LayoutFieldsActivity extends WebActivity {
     }
 
     /**
+     * Where the box itself goes: left, centre or right of the screen, then top, middle or bottom,
+     * each with the margin to leave at the side it is put against (R152).
+     *
+     * Actions rather than a choice, so none of them is lit: pressing one moves the box once, and it
+     * can be dragged or typed somewhere else the next moment. See
+     * {@link com.reteclock.core.layout.Place}.
+     *
+     * @param corner the Left and Top boxes of this card, or null when it has none
+     */
+    private View placeRows(int which, EditText[] corner) {
+        LinearLayout block = new LinearLayout(this);
+        block.setOrientation(LinearLayout.VERTICAL);
+        block.addView(subheading(getString(R.string.layout_place_title)));
+        block.addView(placeRow(which, true, corner));
+        block.addView(placeRow(which, false, corner));
+        return block;
+    }
+
+    private View placeRow(final int which, final boolean across, final EditText[] corner) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.BOTTOM);
+        int[] labels = across
+                ? new int[] {R.string.layout_align_left, R.string.layout_align_centre,
+                    R.string.layout_align_right}
+                : new int[] {R.string.layout_align_top, R.string.layout_align_middle,
+                    R.string.layout_align_bottom};
+        final EditText[] margin = new EditText[1];
+        for (int i = 0; i < 3; i++) {
+            final int side = i;
+            row.addView(press(labels[i], new Runnable() {
+                @Override
+                public void run() {
+                    putOn(which, across, side, margin[0], corner);
+                }
+            }));
+        }
+        margin[0] = number(row, R.string.layout_place_margin,
+                com.reteclock.core.layout.Place.marginOf(boxes().get(which), across));
+        return row;
+    }
+
+    /**
+     * Moves the box and writes the new numbers on its card.
+     *
+     * The card is not rebuilt, so a margin typed for the other way is not lost before its button is
+     * pressed, and neither is the focus of somebody using a remote.
+     */
+    private void putOn(int which, boolean across, int side, EditText margin, EditText[] corner) {
+        List<LayoutBox> out = new ArrayList<LayoutBox>(boxes());
+        LayoutBox box = out.get(which);
+        float[] rect = rectOf(box);
+        float[] room = BoxPlan.contentRoom(out, screenW(), screenH());
+        float typed = read(margin, 0f);
+        LayoutBox put = com.reteclock.core.layout.Place.on(box, across, side, typed, rect, room);
+        out.set(which, put);
+        write(out);
+        if (side != Anchor.CENTRE) {
+            margin.setText(LayoutBox.spell(
+                    com.reteclock.core.layout.Place.marginOf(put, across)));
+        }
+        if (corner != null) {
+            float[] now = rectOf(put);
+            (across ? corner[0] : corner[1]).setText(LayoutBox.spell(
+                    across ? now[0] / screenW() : now[1] / screenH()));
+        }
+    }
+
+    /**
      * Four small boxes — left, top, width, height — in per cent of the screen.
      *
      * Per cent because nobody knows their screen in pixels, and because a layout is stored that way:
      * what is typed here is what is kept. Everything typed goes through the same door a drag goes
      * through, so a number cannot put a box somewhere a finger could not.
      */
-    private View numbers(final int which) {
+    private View numbers(final int which, EditText[] corner) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         float[] rect = rectOf(boxes().get(which));
@@ -796,6 +869,8 @@ public final class LayoutFieldsActivity extends WebActivity {
         final EditText height = number(row, R.string.layout_number_height_short,
                 rect[3] / screenH());
 
+        corner[0] = left;
+        corner[1] = top;
         final boolean square = ClockFace.analog(boxes().get(which).field);
         if (square) height.setEnabled(false);
         row.addView(button(getString(R.string.layout_number_set), new Runnable() {
@@ -803,17 +878,17 @@ public final class LayoutFieldsActivity extends WebActivity {
             public void run() {
                 float[] was = rectOf(boxes().get(which));
                 float[] wanted = {
-                    read(left, was[0] / screenW()) * screenW(),
-                    read(top, was[1] / screenH()) * screenH(),
-                    Math.max(dp(8), read(width, was[2] / screenW()) * screenW()),
-                    Math.max(dp(8), read(height, was[3] / screenH()) * screenH()),
+                    typed(left, was[0], screenW()),
+                    typed(top, was[1], screenH()),
+                    Math.max(dp(8), typed(width, was[2], screenW())),
+                    Math.max(dp(8), typed(height, was[3], screenH())),
                 };
                 if (square) wanted[3] = wanted[2] = Math.min(wanted[2], Math.min(screenW(), screenH()));
                 float[] safe = com.reteclock.core.layout.Grab.apply(wanted,
                         com.reteclock.core.layout.Grab.INSIDE, 0f, 0f,
                         screenW(), screenH(), dp(8));
                 List<LayoutBox> out = new ArrayList<LayoutBox>(boxes());
-                out.set(which, place(out.get(which), safe));
+                out.set(which, place(out, out.get(which), safe));
                 write(out);
                 list.post(new Runnable() {
                     @Override
@@ -824,6 +899,12 @@ public final class LayoutFieldsActivity extends WebActivity {
             }
         }));
         return row;
+    }
+
+    /** A number in pixels; one that was not changed is what it was, not its rounding (R153). */
+    private float typed(EditText field, float was, int screen) {
+        float value = read(field, was / screen);
+        return LayoutBox.spell(value).equals(LayoutBox.spell(was / screen)) ? was : value * screen;
     }
 
     /** One labelled number box, narrow enough that four and a button share a line. */

@@ -203,7 +203,7 @@ final class WebAdmin {
     private static byte[] asset(int id)throws IOException{InputStream in=app.getResources().openRawResource(id);try{return WebHttp.bounded(in,WebHttp.TEXT_LIMIT);}finally{in.close();}}
     private static WebServer.Response route(final WebHttp.Request r,InputStream in,final WebServer server)throws Exception {
         if(server==null)return WebServer.Response.text(409,"Server starting; reload");
-        String[] target=r.target.split("\\?",2);String path=target[0];
+        String[] target=r.target.split("\\?",2);final String path=target[0];
         Map<String,String> query=target.length>1?WebHttp.form(target[1].getBytes("UTF-8")):new HashMap<String,String>();
         if(r.method.equals("GET")) {
             if(path.equals("/"))return WebServer.Response.data("text/html; charset=utf-8",asset(R.raw.web_admin_html));
@@ -249,12 +249,15 @@ final class WebAdmin {
         if(!r.header("content-type").startsWith("application/x-www-form-urlencoded"))throw new IOException("Form required");
         final Map<String,String> form=WebHttp.form(WebHttp.readBody(in,r.length,WebHttp.TEXT_LIMIT));
         // What the clock thinks of a layout drawn in the browser (R143); nothing is stored.
-        if(path.equals("/layout-check"))return ui(new Task<WebServer.Response>(){public WebServer.Response run()throws Exception{
+        // Where a box of it goes when it is put against a side, as on the Fields page (R154); nothing is stored either.
+        if(path.equals("/layout-check")||path.equals("/layout-place"))return ui(new Task<WebServer.Response>(){public WebServer.Response run()throws Exception{
             boolean landscape="landscape".equals(form.get("way"));int[] screen=FullScreen.size(app);int low=Math.min(screen[0],screen[1]),high=Math.max(screen[0],screen[1]);
+            int w=landscape?high:low,h=landscape?low:high;
             final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
             // The device editor's measurer: plain writing at the asked size, not the clock's own glyphs.
-            return WebServer.Response.text(200,WebLayoutCheck.complaints(form.get("boxes"),landscape?high:low,landscape?low:high,Settings.options(app),
-                    new ClockLayout.Metrics(){public float width(String role,String text,float textSize){paint.setTextSize(textSize);return paint.measureText(text);}}));
+            ClockLayout.Metrics metrics=new ClockLayout.Metrics(){public float width(String role,String text,float textSize){paint.setTextSize(textSize);return paint.measureText(text);}};
+            if(path.equals("/layout-place"))return WebServer.Response.text(200,WebLayoutCheck.place(form.get("boxes"),Integer.parseInt(form.get("which")),"1".equals(form.get("across")),Integer.parseInt(form.get("side")),form.get("margin"),w,h,Settings.options(app),metrics));
+            return WebServer.Response.text(200,WebLayoutCheck.complaints(form.get("boxes"),w,h,Settings.options(app),metrics));
         }});
         if(path.equals("/settings"))return ui(new Task<WebServer.Response>(){public WebServer.Response run()throws Exception{if(!r.active())throw new IOException("Request expired or server stopped");
             String revision=form.remove("revision");if(!String.valueOf(REVISION.get()).equals(revision))return WebServer.Response.text(409,"Settings changed; reload before saving");

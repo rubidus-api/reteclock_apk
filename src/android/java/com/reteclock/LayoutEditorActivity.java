@@ -81,6 +81,9 @@ public final class LayoutEditorActivity extends WebActivity {
      */
     private android.graphics.Bitmap backdropPicture;
     private TextView complaint;
+    private final ClockLayout.Metrics metrics = new SimpleMetrics();
+    /** Read once on the way in: every box of every frame of a drag asks for them. */
+    private ClockOptions options;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -88,6 +91,7 @@ public final class LayoutEditorActivity extends WebActivity {
         index = getIntent() == null ? 1 : getIntent().getIntExtra(EXTRA_INDEX, 1);
         landscape = getIntent() != null && getIntent().getBooleanExtra(EXTRA_LANDSCAPE, false);
 
+        options = Settings.options(this);
         preset = Settings.layouts(this).get(landscape, index);
         List<LayoutBox> drawn = preset.boxes();
         if (drawn.isEmpty()) {
@@ -234,6 +238,7 @@ public final class LayoutEditorActivity extends WebActivity {
     protected void onResume() {
         super.onResume();
         // The fields screen may have hidden a box or changed its alignment while we were away.
+        options = Settings.options(this);
         preset = Settings.layouts(this).get(landscape, index);
         List<LayoutBox> drawn = preset.boxes();
         if (!drawn.isEmpty()) {
@@ -258,8 +263,8 @@ public final class LayoutEditorActivity extends WebActivity {
 
     /** What the engine thinks of the arrangement, in the user's words, while they are still here. */
     private void refreshComplaints() {
-        BoxPlan plan = BoxPlan.of(boxes, screenW(), screenH(), Settings.options(this),
-                new SimpleMetrics());
+        BoxPlan plan = BoxPlan.of(boxes, screenW(), screenH(), options,
+                metrics);
         StringBuilder out = new StringBuilder();
         for (BoxPlan.Complaint said : plan.complaints()) {
             if (out.length() > 0) {
@@ -515,13 +520,14 @@ public final class LayoutEditorActivity extends WebActivity {
 
     /** Where a box is on the phone's screen, at the size the editor treats as its own. */
     private float[] rectOf(LayoutBox box) {
-        if (ClockFace.isFace(box.field)) {
-            return BoxPlan.faceRect(box, BoxPlan.contentRoom(boxes, screenW(), screenH()),
-                    Math.min(screenW(), screenH()) * BoxPlan.DEFAULT_HEIGHT_SHARE);
+        // A strip is dragged about freely and laid on an edge when it is let go of; everything else
+        // is where the clock draws it (R153).
+        if (box.isStrip()) {
+            float width = box.widthOn(screenW(), screenW() * 0.4f);
+            float height = box.heightOn(screenH(), screenH() * BoxPlan.DEFAULT_HEIGHT_SHARE);
+            return box.rectOn(screenW(), screenH(), width, height);
         }
-        float width = box.widthOn(screenW(), screenW() * 0.4f);
-        float height = box.heightOn(screenH(), screenH() * BoxPlan.DEFAULT_HEIGHT_SHARE);
-        return box.rectOn(screenW(), screenH(), width, height);
+        return BoxPlan.rectOf(boxes, box, screenW(), screenH(), options, metrics);
     }
 
     /**
@@ -532,10 +538,7 @@ public final class LayoutEditorActivity extends WebActivity {
      * anchor the box has rather than the box being re-anchored to wherever it landed.
      */
     private LayoutBox write(LayoutBox box, float[] rect) {
-        if (ClockFace.isFace(box.field)) {
-            return BoxPlan.placeFace(box, rect, BoxPlan.contentRoom(boxes, screenW(), screenH()));
-        }
-        return box.placedAt(rect, screenW(), screenH());
+        return BoxPlan.place(boxes, box, rect, screenW(), screenH());
     }
 
     /**
@@ -598,10 +601,10 @@ public final class LayoutEditorActivity extends WebActivity {
                     @Override
                     public void onClick(DialogInterface dialog, int ignored) {
                         float[] wanted = {
-                            read(left, rect[0] / screenW()) * screenW(),
-                            read(top, rect[1] / screenH()) * screenH(),
-                            read(width, rect[2] / screenW()) * screenW(),
-                            read(height, rect[3] / screenH()) * screenH(),
+                            typed(left, rect[0], screenW()),
+                            typed(top, rect[1], screenH()),
+                            typed(width, rect[2], screenW()),
+                            typed(height, rect[3], screenH()),
                         };
                         if (ClockFace.analog(box.field)) wanted[3] = wanted[2] = Math.min(wanted[2], Math.min(screenW(), screenH()));
                         remember();
@@ -639,6 +642,12 @@ public final class LayoutEditorActivity extends WebActivity {
         // what the first emulator pass showed, four fields that looked empty and were not.
         form.addView(field);
         return field;
+    }
+
+    /** A number in pixels; one that was not changed is what it was, not its rounding (R153). */
+    private float typed(EditText field, float was, int screen) {
+        float value = read(field, was / screen);
+        return LayoutBox.spell(value).equals(LayoutBox.spell(was / screen)) ? was : value * screen;
     }
 
     /** Per cent, because a phone is not a drawing board and nobody knows their screen in pixels. */

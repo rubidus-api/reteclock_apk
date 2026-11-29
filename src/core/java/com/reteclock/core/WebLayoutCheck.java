@@ -1,7 +1,9 @@
 package com.reteclock.core;
 
+import com.reteclock.core.layout.Anchor;
 import com.reteclock.core.layout.BoxPlan;
 import com.reteclock.core.layout.LayoutBox;
+import com.reteclock.core.layout.Place;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -36,6 +38,43 @@ public final class WebLayoutCheck {
      */
     public static String complaints(String boxes, int screenW, int screenH, ClockOptions options,
             ClockLayout.Metrics metrics) {
+        List<LayoutBox> drawn = read(boxes);
+        StringBuilder out = new StringBuilder();
+        for (BoxPlan.Complaint said : BoxPlan.of(drawn, screenW, screenH, options, metrics)
+                .complaints()) {
+            out.append(said.kind).append('|')
+                    .append(said.field == null ? "" : said.field).append('|')
+                    .append(said.other == null ? "" : said.other).append('|')
+                    .append(Math.round(said.ratio * 100f)).append('\n');
+        }
+        return out.toString();
+    }
+
+    /**
+     * One box put on the screen as the Fields page puts it (R152, R154), as its new line. Asked of
+     * the clock because how wide a box is that leaves that to its field, and so how much margin
+     * there is room for, is a matter of the clock's fonts. Nothing is stored.
+     *
+     * @param which  the box, counted over the lines that are not blank
+     * @param side   {@link Anchor#LEFT}, {@link Anchor#CENTRE} or {@link Anchor#RIGHT}, or the
+     *               vertical three
+     * @param margin in per cent, as typed
+     * @throws IllegalArgumentException for lines that are no boxes, no such box, a strip, or no side
+     */
+    public static String place(String boxes, int which, boolean across, int side, String margin,
+            int screenW, int screenH, ClockOptions options, ClockLayout.Metrics metrics) {
+        List<LayoutBox> drawn = read(boxes);
+        if (which < 0 || which >= drawn.size() || side < Anchor.LEFT || side > Anchor.RIGHT
+                || drawn.get(which).isStrip()) {
+            throw new IllegalArgumentException("Not a box to put on the screen");
+        }
+        LayoutBox box = drawn.get(which);
+        return Place.on(box, across, side, LayoutBox.readPerCent(margin, 0f),
+                BoxPlan.rectOf(drawn, box, screenW, screenH, options, metrics),
+                BoxPlan.contentRoom(drawn, screenW, screenH)).text();
+    }
+
+    private static List<LayoutBox> read(String boxes) {
         List<LayoutBox> drawn = new ArrayList<LayoutBox>();
         List<String> fields = Arrays.asList(WebSettings.BOX_FIELDS);
         for (String line : (boxes == null ? "" : boxes).split("\n")) {
@@ -51,14 +90,6 @@ public final class WebLayoutCheck {
             }
             drawn.add(box);
         }
-        StringBuilder out = new StringBuilder();
-        for (BoxPlan.Complaint said : BoxPlan.of(drawn, screenW, screenH, options, metrics)
-                .complaints()) {
-            out.append(said.kind).append('|')
-                    .append(said.field == null ? "" : said.field).append('|')
-                    .append(said.other == null ? "" : said.other).append('|')
-                    .append(Math.round(said.ratio * 100f)).append('\n');
-        }
-        return out.toString();
+        return drawn;
     }
 }

@@ -85,9 +85,10 @@
   // Where a box is on the screen, in the screen's own pixels: left, top, width, height.
   function isAnalog(role){return role==='analog'||role==='analog_seconds';}
   function isFace(role){return isAnalog(role)||role==='flip'||role==='flip_seconds';}
+  // BoxPlan.contentRoom: what the strips leave, which is what every box but a strip is a share of (R153).
   function fieldRoom(x,s){
     var room={x:0,y:0,w:s.w,h:s.h};
-    if(!isFace(x[0])||!s.preset)return room;
+    if(boxEdge(x)>=0||!s.preset)return room;
     var previousEdge=-1;
     ['timer','quote'].forEach(function(role){
       var strip=s.preset.boxes.find(function(b){return b[0]===role&&b[8]!=='0'&&boxEdge(b)>=0;});
@@ -101,7 +102,7 @@
       var horizontal=edge<2;
       var fraction=measure(strip[horizontal?5:4],-1);
       var depth=(horizontal?s.h:s.w)*Math.min(.5,fraction>0?fraction:NATURAL_HEIGHT);
-      depth=Math.min(depth,horizontal?room.h:room.w);
+      depth=Math.max(0,Math.min(depth,(horizontal?room.h:room.w)-1));
       if(edge===0)room.y+=depth;
       if(edge===2)room.x+=depth;
       if(horizontal)room.h-=depth;else room.w-=depth;
@@ -111,7 +112,7 @@
   }
   function boxRect(x,s){
     var room=fieldRoom(x,s),a=boxAnchor(x),w=measure(x[4],-1),h=measure(x[5],-1);
-    h=h>0?Math.min(1,h)*room.h:(isFace(x[0])?Math.min(s.w,s.h):s.h)*NATURAL_HEIGHT;
+    h=h>0?Math.min(1,h)*room.h:(boxEdge(x)<0?Math.min(s.w,s.h):s.h)*NATURAL_HEIGHT;
     var aspect=isAnalog(x[0])?1:x[0]==='flip_seconds'?4:2.6;
     w=w>0?Math.min(1,w)*room.w:isFace(x[0])?h*aspect:s.w*NATURAL_WIDTH;
     if(isAnalog(x[0]))w=h=Math.min(w,h);
@@ -125,6 +126,8 @@
   }
   function boxPlace(x,r,s){
     var room=fieldRoom(x,s);
+    // BoxPlan.place: no box is larger than the room, and the side that was not pulled stays.
+    if(!isFace(x[0])&&boxEdge(x)<0){r=r.slice();[[0,room.x,room.w],[1,room.y,room.h]].forEach(function(q){var i=q[0],near=r[i]-q[1],end=near+r[i+2];if(r[i+2]>q[2]){r[i]=q[1]+(near<0?Math.min(0,end-q[2]):near);r[i+2]=q[2];}});}
     boxOffsets(x,r,s);x[4]=sizeSteps(r[2]/room.w);x[5]=sizeSteps(r[3]/room.h);
   }
   // Grab.at: 0 the inside, 1–4 the corners (top left, top right, bottom left, bottom right), -1 nothing. A handle may not eat more than a third of the box.
@@ -202,6 +205,18 @@
     // What was chosen and what can be undone outlive a save: the page is drawn afresh from the clock's answer each time.
     var m=layoutMemory[p.way+'/'+p.name]||(layoutMemory[p.way+'/'+p.name]={sel:-1,undo:[]});if(m.sel>=p.boxes.length)m.sel=-1;
     var grabbed=-1,last=null,moved=false;
+    // Place.on, asked of the clock: how wide a box is that leaves that to its field, only the clock knows (R154). An answer about boxes that have changed since is dropped.
+    function putOn(across,side,typed){var which=m.sel,asked=JSON.stringify(p.boxes),current=auth,x=p.boxes[which];
+      post('/layout-place',{way:p.way,boxes:p.boxes.map(function(b){return b.join('|');}).join('\n'),which:which,across:across?1:0,side:side,margin:typed.value}).then(function(line){
+        if(auth!==current||!said.isConnected||JSON.stringify(p.boxes)!==asked)return;
+        if(line!==x.join('|')){remember();p.boxes[which]=completeBox(line.split('|'));}
+        if(side===1)m.margin[across?0:1]=typed.value;else delete m.margin[across?0:1];changed();}).catch(function(e){if(auth===current)message(e.message,true);});}
+    // Margins typed and not yet used outlive the panel, which is drawn afresh by every press.
+    function placeRows(x){if(m.marginOf!==m.sel){m.margin={};m.marginOf=m.sel;}
+      panel.appendChild(node('p','Put the box on the screen, margin in %','hint'));
+      [['Left','Centre','Right'],['Top','Middle','Bottom']].forEach(function(names,row){var line=node('div',undefined,'actions place'),a=boxAnchor(x),at=row?Math.floor(a/3):a%3,now=at===1?0:Math.max(0,measure(x[2+row],0)),kept=m.margin[row],typed={value:kept===undefined?(now*100).toFixed(1):kept};panel.appendChild(line);
+        names.forEach(function(n,side){button(line,n,function(){putOn(row===0,side,typed);});});
+        input(line,row?'Margin, top or bottom':'Margin, left or right',typed.value,'text',function(v){typed.value=v;m.margin[row]=v;});});}
     function remember(){m.undo.push(JSON.stringify(p.boxes));if(m.undo.length>60)m.undo.shift();}
     function selected(){return m.sel>=0&&m.sel<p.boxes.length?p.boxes[m.sel]:null;}
     function changed(){write();paint();numbers();judge();}
@@ -248,6 +263,7 @@
       input(panel,'Width %',perCent(x[4]),'text',edit(function(v){var f=fromPerCent(v,-1);x[4]=f>0?sizeSteps(f):'-1';})).placeholder='as the field asks';
       input(panel,'Height %',perCent(x[5]),'text',edit(function(v){var f=fromPerCent(v,-1);x[5]=f>0?sizeSteps(f):'-1';})).placeholder='as the field asks';
       }
+      if(boxEdge(x)<0)placeRows(x);
       select(panel,'Writing sits inside the box',x[6]===undefined?4:x[6],anchorNames.map(function(n,k){return {value:k,label:n};}),edit(function(v){x[6]=v;}));
       input(panel,'Shown',x[8]!=='0','checkbox',edit(function(v){x[8]=v?'1':'0';}));
       input(panel,'Locked',x[7]==='1','checkbox',edit(function(v){x[7]=v?'1':'0';}));
@@ -269,11 +285,18 @@
     // A strip is shown where the clock draws it: along its edge, wherever its box was left (issue #68).
     book.presets.forEach(function(p){var s=screenOf(p.way);p.boxes.forEach(function(x){completeBox(x);if(boxEdge(x)>=0)layOnEdge(x,boxEdge(x),s);});});
     function write(){draft.layout_sources=JSON.stringify(book.presets.map(function(p){return {name:p.name,landscape:p.way==='landscape',source:p.source||'',sourceLandscape:p.sourceWay==='landscape'};}));draft.layouts='chosen='+book.chosen.join(',')+'\n'+book.presets.map(function(p){return '--\nname='+escapeRecord(p.name)+'\nway='+p.way+'\n'+p.boxes.map(function(b){return 'box='+b.join('|')+'\n';}).join('')+['background','text'].map(function(role){return p[role].map(function(n){return 'picture='+role+'|'+escapeRecord(n)+'\n';}).join('');}).join('');}).join('');}
+    // The nearest layout of the same way up, before or after, or -1; and a layout's number on its shelf, Automatic being 0.
+    function neighbour(i,step){for(var j=i+step;j>=0&&j<book.presets.length;j+=step)if(book.presets[j].way===book.presets[i].way)return j;return -1;}
+    function place(i){return book.presets.slice(0,i+1).filter(function(p){return p.way===book.presets[i].way;}).length;}
     function draw(){list.replaceChildren();['portrait','landscape'].forEach(function(way,idx){select(list,'Active '+way+' layout',book.chosen[idx],[{value:0,label:'Automatic'}].concat(book.presets.filter(function(p){return p.way===way;}).map(function(p,i){return {value:i+1,label:p.name};})),function(v){book.chosen[idx]=Number(v);write();});});
-      book.presets.forEach(function(p,i){var b=card(list,p.name+' · '+p.way);input(b,'Name (letters, digits, underscore)',p.name,'text',function(v){p.name=v;write();});select(b,'Orientation',p.way,['portrait','landscape'],function(v){p.way=v;book.chosen=[0,0];write();draw();});
+      book.presets.forEach(function(p,i){var b=card(list,p.name+' · '+p.way);b.classList.add('layout-card');input(b,'Name (letters, digits, underscore)',p.name,'text',function(v){p.name=v;write();});select(b,'Orientation',p.way,['portrait','landscape'],function(v){p.way=v;book.chosen=[0,0];write();draw();});
         layoutEditor(b,p,write);
         area(b,'Background pictures (from this theme; one per line)',p.background.join('\n'),function(v){p.background=v.split('\n').filter(Boolean);write();});area(b,'Text pictures (from this theme; one per line)',p.text.join('\n'),function(v){p.text=v.split('\n').filter(Boolean);write();});
         var end=node('div',undefined,'actions');b.appendChild(end);
+        // Up and down its own shelf, past the layouts of the other way up (R154); LayoutBook.move keeps the one in force by the same reckoning.
+        [[-1,'Move layout up'],[1,'Move layout down']].forEach(function(way){var to=neighbour(i,way[0]),e=button(end,way[1],function(){var shelf=p.way==='landscape'?1:0,at=place(i),other=place(to);
+          book.presets[i]=book.presets[to];book.presets[to]=p;if(Number(book.chosen[shelf])===at)book.chosen[shelf]=other;else if(Number(book.chosen[shelf])===other)book.chosen[shelf]=at;
+          write();draw();var card=list.querySelectorAll('.layout-card')[to],again=card&&card.querySelector('[data-move="'+way[0]+'"]');if(card){card.scrollIntoView({block:'end'});if(again&&!again.disabled)again.focus();}});e.disabled=to<0;e.setAttribute('data-move',way[0]);});
         button(end,'Duplicate layout',function(){book.presets.push({name:p.name+'Copy',way:p.way,boxes:JSON.parse(JSON.stringify(p.boxes)),background:p.background.slice(),text:p.text.slice(),source:p.source,sourceWay:p.sourceWay});write();draw();});button(end,'Delete layout',function(){book.presets.splice(i,1);book.chosen=[0,0];write();draw();});});}
     button(c,'New layout',function(){book.presets.push({name:'layout'+(book.presets.length+1),way:'portrait',boxes:builtinBoxes('portrait')||[['hour_minute','4','0','0','800','200','4','0','1','-1']],background:[],text:[]});write();draw();});draw();slides(parent,book);}
   function slides(parent,book){var rows=[],on=[false,false],anchor='0';(draft.layout_slides||'').split('\n').forEach(function(l){if(l.indexOf('on=')===0)on=l.slice(3).split(',').map(function(v){return v==='1';});else if(l.indexOf('anchor=')===0)anchor=l.slice(7);else if(/^[PL]\|/.test(l)){var a=l.split('|');rows.push({way:a[0],seconds:Number(a[1]),background:a[2]==='1',layout:a[3]});}});var c=card(parent,'Layouts in turn'),list=node('div');c.appendChild(list);turns(c,book,on,function(){write();draw();});function write(){draft.layout_slides='on='+on.map(function(v){return v?1:0;}).join(',')+'\nanchor='+anchor+'\n'+rows.map(function(r){return [r.way,r.seconds,r.background?1:0,r.layout].join('|');}).join('\n')+(rows.length?'\n':'');}function draw(){list.replaceChildren();rows.forEach(function(r,i){if(!on[r.way==='P'?0:1])return;var b=card(list,'Slide '+(i+1));select(b,'Orientation',r.way,[{value:'P',label:'Portrait'},{value:'L',label:'Landscape'}],function(v){r.way=v;r.layout='Automatic';write();draw();});select(b,'Layout',r.layout,['Automatic'].concat(book.presets.filter(function(p){return p.way===(r.way==='P'?'portrait':'landscape');}).map(function(p){return p.name;})),function(v){r.layout=v;write();});input(b,'Duration (seconds)',r.seconds,'number',function(v){r.seconds=Number(v);write();},10,86400);input(b,'Background',r.background,'checkbox',function(v){r.background=v;write();});listActions(b,rows,i,write,draw);});}button(c,'Add slide',function(){if(!on[0]&&!on[1]){message('Choose timed turns for a way up first.',true);return;}rows.push({way:on[0]?'P':'L',seconds:300,background:true,layout:'Automatic'});write();draw();});draw();}

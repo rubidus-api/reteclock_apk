@@ -139,6 +139,30 @@ public final class LayoutBook {
                 : new LayoutBook(mine, rest(true), nowChosen, chosenLandscape);
     }
 
+    /**
+     * The same book with one layout moved to another place on its shelf (R152). Automatic stays
+     * first, so nothing moves to its place and it does not move. The layout in force stays in force.
+     */
+    public LayoutBook move(boolean landscape, int from, int to) {
+        int size = size(landscape);
+        if (from <= 0 || from >= size || to <= 0 || to >= size || from == to) {
+            return this;
+        }
+        List<LayoutPreset> mine = rest(landscape);
+        mine.add(to - 1, mine.remove(from - 1));
+        int chosen = chosenIndex(landscape);
+        if (chosen == from) {
+            chosen = to;
+        } else if (from < chosen && chosen <= to) {
+            chosen--;
+        } else if (to <= chosen && chosen < from) {
+            chosen++;
+        }
+        return landscape
+                ? new LayoutBook(rest(false), mine, chosenPortrait, chosen)
+                : new LayoutBook(mine, rest(true), chosen, chosenLandscape);
+    }
+
     public LayoutBook rename(boolean landscape, int index, String name) {
         return replace(landscape, index, get(landscape, index).named(name));
     }

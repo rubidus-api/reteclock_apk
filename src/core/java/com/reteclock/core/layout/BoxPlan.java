@@ -204,6 +204,69 @@ public final class BoxPlan {
                 edgeOf(quote), thicknessOf(quote, w, h));
     }
 
+    /**
+     * Where a box is on the screen, as the editors read it: where the clock draws it, or, for a
+     * hidden box, where it would (R153). A strip is the edge it takes; everything else is a share
+     * of the room the strips leave.
+     */
+    public static float[] rectOf(List<LayoutBox> boxes, LayoutBox box, int screenW, int screenH,
+            ClockOptions options, ClockLayout.Metrics metrics) {
+        float defaultHeight = Math.min(screenW, screenH) * DEFAULT_HEIGHT_SHARE;
+        if (box.isStrip()) {
+            Strips strips = strips(findStrip(boxes, FIELD_TIMER),
+                    findStrip(boxes, ClockLayout.ROLE_QUOTE), screenW, screenH);
+            float[] strip = FIELD_TIMER.equals(box.field) ? strips.timer() : strips.saying();
+            return box.shown && strip != null ? strip : box.rectOn(screenW, screenH,
+                    box.widthOn(screenW, screenW * 0.4f),
+                    box.heightOn(screenH, screenH * DEFAULT_HEIGHT_SHARE));
+        }
+        float[] room = contentRoom(boxes, screenW, screenH);
+        if (ClockFace.isFace(box.field)) {
+            return faceRect(box, room, defaultHeight);
+        }
+        int w = Math.round(room[2]);
+        int h = Math.round(room[3]);
+        float height = box.heightOn(h, defaultHeight);
+        float width = box.naturalWidth()
+                ? Line.widest(box.field, options, metrics, height, screenW > screenH)
+                : box.widthOn(w, 0f);
+        float[] rect = box.rectOn(w, h, width, height);
+        rect[0] += room[0];
+        rect[1] += room[1];
+        return rect;
+    }
+
+    /**
+     * The box put at this rectangle of the screen, keeping its anchor: the way back from
+     * {@link #rectOf}, and the only door the editors write a place through (R153). Written against
+     * anything but what it is read from, every save under a strip moved and shrank the box.
+     */
+    public static LayoutBox place(List<LayoutBox> boxes, LayoutBox box, float[] rect, int screenW,
+            int screenH) {
+        if (box.isStrip()) {
+            return box.placedAt(rect, screenW, screenH);
+        }
+        float[] room = contentRoom(boxes, screenW, screenH);
+        if (ClockFace.isFace(box.field)) {
+            return placeFace(box, rect, room);
+        }
+        int w = Math.max(1, Math.round(room[2]));
+        int h = Math.max(1, Math.round(room[3]));
+        float[] r = {rect[0] - room[0], rect[1] - room[1], rect[2], rect[3]};
+        // No box is larger than the room: what hangs over is cut off at the side it hangs over,
+        // so that the side that was not pulled stays where it is.
+        for (int axis = 0; axis < 2; axis++) {
+            float extent = axis == 0 ? w : h;
+            if (r[axis + 2] > extent) {
+                float end = r[axis] + r[axis + 2];
+                float near = r[axis] < 0f ? Math.min(0f, end - extent) : r[axis];
+                r[axis] = near;
+                r[axis + 2] = extent;
+            }
+        }
+        return box.placedAt(r, w, h);
+    }
+
     public static float[] faceRect(LayoutBox box, float[] room, float defaultHeight) {
         int w = Math.round(room[2]), h = Math.round(room[3]);
         float height = box.heightOn(h, defaultHeight);

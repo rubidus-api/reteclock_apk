@@ -173,6 +173,8 @@
     <string name="layout_field_timer">Timer strip</string>
     <string name="layout_field_align_h">Writing sits inside the box</string>
     <string name="layout_field_align_v"></string>
+    <string name="layout_place_title">Put the box on the screen, margin in %</string>
+    <string name="layout_place_margin">Margin</string>
     <string name="layout_align_left">Left</string>
     <string name="layout_align_centre">Centre</string>
     <string name="layout_align_right">Right</string>

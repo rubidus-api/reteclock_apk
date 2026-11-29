@@ -126,16 +126,19 @@ public final class LayoutSettingsActivity extends WebActivity {
             params.bottomMargin = dp(6);
             entry.setLayoutParams(params);
 
-            // The name has the line to itself. Sharing it with four buttons broke "Automatic" across
-            // two lines on a 320-wide screen, which is the width this app is built for.
+            // The name shares its line with two arrows and no more. Sharing it with four buttons
+            // broke "Automatic" across two lines on a 320-wide screen, which is the width this app
+            // is built for.
+            LinearLayout title = new LinearLayout(this);
+            title.setOrientation(LinearLayout.HORIZONTAL);
+            title.setGravity(Gravity.CENTER_VERTICAL);
             RadioButton chosen = new RadioButton(this);
             chosen.setText(preset.name);
             chosen.setTextColor(TEXT_WHITE);
             chosen.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
             chosen.setChecked(i == book.chosenIndex(landscape));
             chosen.setLayoutParams(new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT));
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             chosen.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -144,7 +147,12 @@ public final class LayoutSettingsActivity extends WebActivity {
                     refresh();
                 }
             });
-            entry.addView(chosen);
+            title.addView(chosen);
+            title.addView(orderButton(R.string.date_order_up, R.string.date_order_up_desc,
+                    index > 1, landscape, index, index - 1));
+            title.addView(orderButton(R.string.date_order_down, R.string.date_order_down_desc,
+                    index > 0 && index + 1 < book.size(landscape), landscape, index, index + 1));
+            entry.addView(title);
 
             LinearLayout top = new LinearLayout(this);
             top.setOrientation(LinearLayout.HORIZONTAL);
@@ -243,6 +251,27 @@ public final class LayoutSettingsActivity extends WebActivity {
                 refresh();
             }
         }));
+    }
+
+    /** An arrow that moves a layout along its shelf; Automatic's, and the ends', are dimmed. */
+    private View orderButton(int label, int said, boolean enabled, final boolean landscape,
+            final int from, final int to) {
+        View arrow = button(getString(label), enabled, new Runnable() {
+            @Override
+            public void run() {
+                Settings.setLayouts(LayoutSettingsActivity.this,
+                        Settings.layouts(LayoutSettingsActivity.this).move(landscape, from, to));
+                // Posted: the rebuild takes away the button being pressed (issue #43).
+                presetList.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        rebuildPresets();
+                    }
+                });
+            }
+        });
+        arrow.setContentDescription(getString(said));
+        return arrow;
     }
 
     private void toast(String message) {
