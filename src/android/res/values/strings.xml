@@ -412,7 +412,7 @@
     <string name="timedate_badge">Show the Gregorian date as a small badge</string>
     <string name="timedate_badge_note">The Gregorian month and day, reversed out of a small box at the lower left of the date — 08.15. Only when another calendar is counting.</string>
     <string name="timedate_hijri_offset">Shift the Islamic date by</string>
-    <string name="timedate_hijri_note">An Islamic month begins when the new crescent is seen, so the date differs between countries and communities. Set this once to match your own; it does nothing under any other calendar.</string>
+    <string name="timedate_hijri_note">An Islamic month begins when the new crescent is seen, so the date differs between countries and communities. Set this once to match your own; it does nothing under any other calendar. Islamic tabular (civil) counts by a fixed thirty-year cycle and follows no country; for the date a country keeps, choose Islamic Umm al-Qura (Saudi Arabia) or Islamic MABIMS (Southeast Asia).</string>
     <string name="calendar_week_saturday">Saturday</string>
     <string name="calendar_week_note">Iran and Israel begin the week on Saturday; much of the world on Monday.</string>
     <string name="timedate_source">The clock takes its time from</string>

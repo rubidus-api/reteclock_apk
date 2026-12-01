@@ -16,6 +16,9 @@ package com.reteclock.core;
  * The three locales are separate because they genuinely differ: the same new moon at 00:12 in Seoul
  * is the previous day in Beijing, so Korea and China part company in 2027 and 2028.
  *
+ * China's 1906, 1917 and 1922 are the Hong Kong Observatory's, and every Chinese month from 1901 to
+ * 2100 is checked against its tables (https://www.hko.gov.hk/en/gts/time/conversion.htm).
+ *
  * Years 1899 to 2201, indexed by the Gregorian year each lunisolar year begins in.
  */
 final class LunisolarTable {
@@ -34,8 +37,8 @@ final class LunisolarTable {
     /** China: the leap position in the top bits, then thirteen month-length
      * bits, set where the month has thirty days. */
     private static final int[] CHINA_MONTHS = {
-        2773, 79570, 1874, 3749, 54858, 1611, 2715, 46426, 1386, 2905, 30546, 1874,
-        64293, 2853, 2635, 54443, 685, 1387, 35689, 3497, 73106, 3730, 3365, 64077,
+        2773, 79570, 1874, 3749, 54858, 1611, 2715, 46422, 1386, 2905, 30546, 1874,
+        64293, 2853, 2635, 54443, 685, 1387, 27497, 3497, 73106, 3730, 3365, 55885,
         2646, 694, 46517, 1748, 3753, 32402, 3730, 60710, 1323, 2647, 53942, 2906,
         1748, 36553, 1865, 71315, 2707, 1323, 59995, 2733, 1386, 47957, 2980, 2889,
         31379, 2709, 70957, 1334, 2733, 54698, 1458, 3493, 40266, 3402, 76437, 2711,

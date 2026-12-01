@@ -51,7 +51,7 @@ public final class Calendars {
     private static final int MINGUO_FIRST_JDN = 2419403;
 
     private static final String[] NAMES = {
-        "Gregorian", "Persian", "Islamic", "Hebrew", "Ethiopian", "Coptic",
+        "Gregorian", "Persian", "Islamic tabular (civil)", "Hebrew", "Ethiopian", "Coptic",
         "Indian", "Thai Buddhist", "Minguo", "Japanese", "Julian",
         "Chinese lunar", "Korean lunar", "Vietnamese lunar",
         "Islamic Umm al-Qura", "Islamic MABIMS",

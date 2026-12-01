@@ -192,9 +192,15 @@ public final class IslamicDate {
         return new int[] {year, month, rest + 1};
     }
 
-    /** How many of the years before this one were long — the 30-year cycle, written as a count. */
+    /**
+     * How many of the years before this one were long — the 30-year cycle, written as a count.
+     *
+     * The long years are 2, 5, 7, 10, 13, 16, 18, 21, 24, 26 and 29 of each thirty, with the civil
+     * (Friday) epoch: CLDR's islamic-civil, day for day. Up to 0.63.0 this counted one year late,
+     * a cycle nobody keeps. The cycle is a convention; it is not nearer the moon than another.
+     */
     private static int leapsBefore(int year) {
-        return (11 * (year - 1) + 3) / 30;
+        return (11 * year + 3) / 30;
     }
 
     public static boolean leapYear(int year) {
