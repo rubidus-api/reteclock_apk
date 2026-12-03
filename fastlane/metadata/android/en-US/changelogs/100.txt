@@ -1,0 +1,1 @@
+Changed: the app icon is drawn on a red plate, the colour the Rete apps share, instead of dark blue-grey. The drawing and the themed icon of Android 13 and later are as they were.
