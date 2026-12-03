@@ -1,6 +1,6 @@
 [한국어](README.ko.md) | **English** — **reteclock v0.64.0** — [Pages](https://rubidus-api.github.io/reteclock_apk/) — [APK(Android 2.3+)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.64.0/reteclock-0.64.0.apk) · [ZIP(en)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.64.0/reteclock-manual-0.64.0-en-html.zip) · [ZIP(ko)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.64.0/reteclock-manual-0.64.0-ko-html.zip) · [PDF(en)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.64.0/reteclock-manual-0.64.0-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.64.0/reteclock-manual-0.64.0-ko.pdf) · [F-Droid](https://f-droid.org/packages/com.reteclock/)
 
-# ReteClock
+# <img src="src/android/res/drawable-xxxhdpi/ic_launcher.png" alt="" width="32" height="32" align="absmiddle"> ReteClock
 
 Turn a spare Android phone into a bedside or desk clock. Read large digits from across the room, dim the display at bedtime, and see the date in the calendar you use. The clock works offline and needs no account.
 

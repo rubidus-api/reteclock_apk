@@ -3,9 +3,9 @@
 adaptive icon's foreground and monochrome layers for API 26 and up, the 512x512 store icon, and the
 1024x500 feature graphic F-Droid shows at the top of the app page.
 
-The icon is drawn, not downloaded: a mid-grey rounded square carrying the name RETE across the top
+The icon is drawn, not downloaded: a red rounded square carrying the name RETE across the top
 and the time 13:24 below it in seven-segment digits, so the launcher says both what the app is
-called and what it does. It is monochrome on purpose --- a grey plate and white lettering, no third
+called and what it does. It is monochrome on purpose --- a red plate and white lettering, no third
 colour --- which is also what lets the same drawing serve as the themed icon Android 13 asks for.
 On the themed layer the lettering is a hole rather than ink, because there the system supplies both
 the colour of the plate and what shows through it.
@@ -46,12 +46,13 @@ ADAPTIVE_DENSITIES = {
 }
 SAFE_ZONE = 66.0 / 108.0
 
-# The icon is a dark blue-grey rounded square with white lettering on it, which is how a monochrome
-# icon sits among its neighbours: the plate carries the weight and the letters are the light part.
-# It was the other way round until 0.30.2 — a white plate with near-black lettering — and a white
-# square is the brightest thing on most home screens whatever else is on them. The colour is the one
-# retekey's icon uses, so the two apps by the same hand look like a pair.
-PLATE = (38, 50, 56, 255)  # #263238, the same plate retekey is drawn on
+# The icon is a red rounded square with white lettering on it, which is how a monochrome icon sits
+# among its neighbours: the plate carries the weight and the letters are the light part. It was the
+# other way round until 0.30.2 — a white plate with near-black lettering — and a white square is the
+# brightest thing on most home screens whatever else is on them. The red is the Rubra plate the Rete
+# apps share with rubrabox and rubraview (owner, 2026-12-03); it was retekey's blue-grey #263238
+# until 0.65.0. Only the plate changed: the drawing and the themed layer are as they were.
+PLATE = (155, 27, 48, 255)  # #9b1b30, the Rubra red plate
 LETTERING = (255, 255, 255, 255)  # the wordmark and the time on it
 
 # The clock's own two colours, which the feature graphic shows as they really are.

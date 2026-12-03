@@ -1,6 +1,6 @@
 **한국어** | [English](README.md) — **reteclock v0.64.0** — [Pages](https://rubidus-api.github.io/reteclock_apk/) — [APK(Android 2.3+)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.64.0/reteclock-0.64.0.apk) · [ZIP(en)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.64.0/reteclock-manual-0.64.0-en-html.zip) · [ZIP(ko)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.64.0/reteclock-manual-0.64.0-ko-html.zip) · [PDF(en)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.64.0/reteclock-manual-0.64.0-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.64.0/reteclock-manual-0.64.0-ko.pdf) · [F-Droid](https://f-droid.org/packages/com.reteclock/)
 
-# ReteClock
+# <img src="src/android/res/drawable-xxxhdpi/ic_launcher.png" alt="" width="32" height="32" align="absmiddle"> ReteClock
 
 쓰지 않는 안드로이드 폰을 머리맡이나 책상의 시계로 쓸 수 있습니다. 멀리서도 보이는 숫자, 잠들 때 더 어두워지는 화면, 내가 따르는 달력을 인터넷 연결이나 계정 없이 한 기기에서 쓸 수 있습니다.
 
