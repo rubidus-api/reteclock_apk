@@ -6,6 +6,11 @@
 .home-main p { text-indent: 0; }
 .home-head { padding: 1rem 0 1.2rem; border-bottom: 1px solid var(--line); }
 .home-head h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 .4rem; border: 0; padding: 0; }
+/* The project's icon beside the name ([home] icon) */
+/* As tall as the letters (1em), centred on them: the icon marks the name, it does not outweigh it */
+.home-head h1 .icon { display: inline-block; height: 1em; width: auto; max-width: 2em; margin: 0 .35em 0 0;
+  vertical-align: -.14em; border: 0; }
+.home-head h1 svg.icon { width: 1em; }
 .home-head .what { font-size: 1.2rem; font-weight: 700; margin: 0 0 .4rem; }
 .home-head .pitch { color: var(--muted); margin: 0 0 .9rem; }
 .links { display: flex; flex-wrap: wrap; gap: .5rem; }
