@@ -138,6 +138,9 @@ sup.fnref a::after  { content: "]"; }
 .chapter-head p { text-indent: 0; }
 pre,code,kbd { font-family:"Doc Mono","D2Coding",ui-monospace,SFMono-Regular,Menlo,monospace; }
 code { background:none; padding:0; font-size:.95em; }
+/* Inline code with no place to break wraps inside its line on a narrow screen instead of widening the page.
+   break-word, not anywhere: a table cell keeps the code's width and the table scrolls in .tblwrap. */
+:not(pre) > code { overflow-wrap:break-word; }
 pre { background:none; border:1px solid var(--fg); border-radius:0;
       padding:.95rem 1.05rem; overflow-x:auto; line-height:1.6; font-size:.95rem;
       margin:1.2rem 0; }
