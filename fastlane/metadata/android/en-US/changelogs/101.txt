@@ -1,0 +1,1 @@
+Fixed: Korean lunar dates in 1903-1905, 1908 and 1911 now match KASI's, so every Korean month from 1900 to 2050 does. Vietnamese lunar dates before 1968 are counted at UTC+8, as Vietnam did then, and every Vietnamese month from 1900 to 2199 now matches Ho Ngoc Duc's tables; Tet 1916 and 1925 move by a day. Chinese lunar dates do not move.
