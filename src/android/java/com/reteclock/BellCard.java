@@ -70,7 +70,17 @@ final class BellCard {
      * The caller owns the dialog: a bell put off while the settings are being opened must not leave
      * a card behind on a window that is no longer there.
      */
-    static Dialog show(final Activity activity, final Bell bell, final Answer answer) {
+    static Dialog show(Activity activity, Bell bell, Answer answer) {
+        return show(activity, bell, answer, null);
+    }
+
+    /**
+     * As above, with something to do once the card has closed, however it closed. Given here rather
+     * than set on the dialog: a dialog has one dismiss listener, and replacing this card's own left
+     * its minute running to answer the next bell (RFC-0020, finding 6).
+     */
+    static Dialog show(final Activity activity, final Bell bell, final Answer answer,
+            final Runnable closed) {
         final Dialog dialog = new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         if (dialog.getWindow() != null) {
@@ -196,6 +206,9 @@ final class BellCard {
             @Override
             public void onDismiss(DialogInterface d) {
                 handler.removeCallbacksAndMessages(null);
+                if (closed != null) {
+                    closed.run();
+                }
             }
         });
         return dialog;

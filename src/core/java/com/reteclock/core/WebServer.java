@@ -49,10 +49,18 @@ public final class WebServer {
         this(address,port,auth,handler,peers,null);
     }
     public WebServer(InetAddress address,int port,WebAuth auth,Handler handler,Peers peers,File staging)throws IOException {
+        this(auth==null?null:bound(new ServerSocket(),address,port),auth,handler,peers,staging);
+    }
+    /** Binds, or closes the socket and says why: one left open at every try used up the descriptors (RFC-0020, 15). */
+    static ServerSocket bound(ServerSocket socket,InetAddress address,int port)throws IOException {
+        boolean ok=false;
+        try{socket.setReuseAddress(true);socket.bind(new InetSocketAddress(address,port),2);ok=true;return socket;}
+        finally{if(!ok)try{socket.close();}catch(IOException ignored){}}
+    }
+    WebServer(ServerSocket listener,WebAuth auth,Handler handler,Peers peers,File staging)throws IOException {
         if(auth==null)throw new IOException("Set administrator credentials first");
-        this.handler=handler;this.peers=peers;this.staging=staging;
+        this.listener=listener;this.handler=handler;this.peers=peers;this.staging=staging;
         sessions=new WebSessions(auth,new WebSessions.Clock(){public long now(){return System.nanoTime()/1000000L;}});
-        listener=new ServerSocket();listener.setReuseAddress(true);listener.bind(new InetSocketAddress(address,port),2);
         Thread accept=new Thread(new Runnable(){public void run(){accept();}},"reteclock-web");accept.setDaemon(true);accept.start();
     }
     public int port(){return listener.getLocalPort();}
@@ -93,12 +101,26 @@ public final class WebServer {
         try{return Arrays.equals(listener.getInetAddress().getAddress(),InetAddress.getByName(literal).getAddress());}
         catch(Exception invalid){return false;}
     }
+    static final int ACCEPT_FAILURES=10;static final long ACCEPT_PAUSE_MS=200;
+    /** Whether connections are still being taken. */
+    public boolean listening(){return !closed&&!listener.isClosed();}
     private void accept() {
+        int failures=0;
         while(!closed) {
             final Socket socket;
-            try{socket=listener.accept();socket.setSoTimeout(10000);sockets.add(socket);}catch(IOException stopped){return;}
+            // One failure is not the end: a descriptor short for a moment, a client gone before it was
+            // taken. A listener whose address has gone fails every time; it is closed after ten, and
+            // listening() then tells the owner to build another (RFC-0020, 11).
+            try{socket=listener.accept();}catch(IOException failed){
+                if(closed||++failures>=ACCEPT_FAILURES||listener.isClosed()){try{listener.close();}catch(IOException ignored){}return;}
+                try{Thread.sleep(ACCEPT_PAUSE_MS);}catch(InterruptedException stopped){return;}
+                continue;
+            }
+            failures=0;sockets.add(socket);
             if(closed){drop(socket);return;}
-            try{workers.execute(new Runnable(){public void run(){serve(socket);}});}catch(RejectedExecutionException busy){drop(socket);}
+            try{socket.setSoTimeout(10000);workers.execute(new Runnable(){public void run(){serve(socket);}});}
+            catch(IOException gone){drop(socket);}catch(RejectedExecutionException busy){drop(socket);}
+            catch(OutOfMemoryError noThread){drop(socket);}
         }
     }
     public byte[] accountVerifier(WebHttp.Request r,String user,String salt,String nonce,String masked)throws IOException {
@@ -161,7 +183,7 @@ public final class WebServer {
     private void serve(final Socket socket) {
         ScheduledFuture<?> deadline;
         try{deadline=deadlines.schedule(new Runnable(){public void run(){drop(socket);}},120,TimeUnit.SECONDS);}
-        catch(RejectedExecutionException stopped){drop(socket);return;}
+        catch(RejectedExecutionException stopped){drop(socket);return;}catch(OutOfMemoryError noThread){drop(socket);return;}
         Response response=null;String corsOrigin=null;
         try {
             BufferedInputStream in=new BufferedInputStream(socket.getInputStream());
@@ -212,6 +234,9 @@ public final class WebServer {
             try{response=Response.text(400,bad.getMessage()==null?"Invalid value":bad.getMessage());}catch(IOException ignored){}
         } catch(Exception bad) {
             try{response=Response.text(400,"Request or file rejected");}catch(IOException ignored){}
+        } catch(OutOfMemoryError full) {
+            // The clock goes on; only this request is lost (RFC-0020, 1).
+            try{response=Response.text(507,"The clock ran out of memory for this request");}catch(IOException ignored){}
         }
         if(response!=null&&corsOrigin!=null)response.extra+="Access-Control-Allow-Origin: "+corsOrigin+"\r\nVary: Origin\r\n";
         try {if(response!=null)write(socket.getOutputStream(),response);}catch(IOException disconnected){}

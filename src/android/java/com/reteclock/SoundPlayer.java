@@ -93,6 +93,11 @@ final class SoundPlayer {
         return player != null;
     }
 
+    /** Whether what is playing was set to repeat, and so will not end by itself. */
+    boolean repeats() {
+        return player != null && playing != null && playing.loops;
+    }
+
     /**
      * Plays this file as the clip describes it, in place of whatever was playing.
      *

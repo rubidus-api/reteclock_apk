@@ -63,14 +63,29 @@ final class TimerVoice {
         start();
     }
 
+    /** Which engine the listeners belong to; one let go may still answer. */
+    private int started;
+    /** Whether the engine being started replaces one that stopped answering. */
+    private boolean again;
+
     private void start() {
         if (engine != null) {
             return;
         }
+        final int mine = ++started;
         try {
             TextToSpeech.OnInitListener listener = new TextToSpeech.OnInitListener() {
                 @Override
                 public void onInit(int status) {
+                    if (mine != started) {
+                        return;
+                    }
+                    if (again && status != TextToSpeech.SUCCESS) {
+                        // It spoke before, so it is not a phone without speech: perhaps the update is
+                        // still going on. The next sentence tries again.
+                        release();
+                        return;
+                    }
                     if (status != TextToSpeech.SUCCESS) {
                         broken = true;
                         Settings.rememberVoice(context, VoiceState.INIT_FAILED,
@@ -156,7 +171,22 @@ final class TimerVoice {
                 // Still honoured on API 21 and up, where it becomes the matching audio attributes.
                 params.put(TextToSpeech.Engine.KEY_PARAM_STREAM, Integer.toString(stream));
             }
-            engine.speak(text, TextToSpeech.QUEUE_FLUSH, params);
+            if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, params) == TextToSpeech.ERROR) {
+                // The engine has gone from under the clock: the store updated it, say. Started
+                // afresh, and the sentence said once more (RFC-0020, finding 12).
+                boolean second = again;
+                android.util.Log.i("reteclock", "speech refused" + (second ? " again" : ""));
+                release();
+                again = true;
+                if (!second) {
+                    pending = text;
+                    pendingAtMs = android.os.SystemClock.elapsedRealtime();
+                    pendingGain = gain;
+                    start();
+                }
+                return;
+            }
+            again = false;
             // What was handed over, for the device lanes: a sound's length says that something
             // was said, and only this says what (verify-speech.sh).
             android.util.Log.d("reteclock", "spoken: " + text);
@@ -176,6 +206,7 @@ final class TimerVoice {
         } catch (RuntimeException e) {
         }
         engine = null;
+        started++;
         ready = false;
         pending = null;
     }

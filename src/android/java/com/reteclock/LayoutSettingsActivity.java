@@ -82,6 +82,30 @@ public final class LayoutSettingsActivity extends WebActivity {
         setContentView(scroll);
     }
 
+    /** Whether the lists show what was stored when this screen was last in front. */
+    private boolean drawnFresh = true;
+
+    /**
+     * The editor and the slides page write the same book. Every button here holds the book it was
+     * drawn from, so the lists are drawn again on the way back or the next press would undo the
+     * edit just made (RFC-0020, finding 2).
+     */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!drawnFresh) {
+            refresh();
+        }
+        drawnFresh = false;
+    }
+
+    /** The browser saved something while this screen shows; the same applies. */
+    @Override
+    void webSettingsChanged() {
+        super.webSettingsChanged();
+        refresh();
+    }
+
     // ---- which layout ----------------------------------------------------------------------
 
     /**

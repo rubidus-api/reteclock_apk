@@ -153,8 +153,9 @@ final class WebAdmin {
         if(!voicesStarted){voicesStarted=true;VoiceChoices.catalogue(app,new VoiceChoices.Catalogue(){public void found(List<VoiceOptions.Option> rows,String def){VOICES.clear();VOICES.addAll(rows);defaultEngine=def;voicesReady=true;}});}
         final List<InetAddress> addresses=addresses();final int port=port(app);
         final SharedPreferences p=account(app);final WebAuth auth=WebAuth.restore(p.getString("user",""),p.getString("verifier",""));
-        String config=addresses.toString()+port+p.getString("verifier","");if(config.equals(configuration)){MAIN.removeCallbacks(NETWORK);MAIN.postDelayed(NETWORK,5000);return;}
-        stop();configuration=config;final long epoch=generation;status="Starting";
+        String config=addresses.toString()+port+p.getString("verifier","");if(config.equals(configuration)&&(listening()||RETRY.waiting(SystemClock.elapsedRealtime()))){MAIN.removeCallbacks(NETWORK);MAIN.postDelayed(NETWORK,5000);return;}
+        if(!config.equals(configuration))RETRY.reset();
+        stop();configuration=config;starting=true;final long epoch=generation;status="Starting";
         CONTROL.execute(new Runnable(){public void run(){
             final List<WebServer> made=new ArrayList<WebServer>();final StringBuilder message=new StringBuilder();final boolean[] refused={false};
             for(final InetAddress a:addresses) {
@@ -177,7 +178,7 @@ final class WebAdmin {
                 }
                 if(last!=null){refused[0]=true;message.append("Cannot listen on a local interface; check port and credentials\n");}
             }
-            MAIN.post(new Runnable(){public void run(){if(epoch!=generation||!wanted()){for(WebServer s:made)s.close();return;}
+            MAIN.post(new Runnable(){public void run(){if(epoch==generation)starting=false;if(epoch!=generation||!wanted()){for(WebServer s:made)s.close();return;}
                 synchronized(SERVERS){SERVERS.addAll(made);}status=made.isEmpty()?"Not listening":message.length()==0?"Listening on loopback only":message.toString();
                 // A port that would not bind is asked for again at the next look (five seconds):
                 // two restarts close together — an account change and the network watch — could
@@ -185,10 +186,18 @@ final class WebAdmin {
                 // configuration" then meant nobody ever tried again (seen once in the device lane).
                 // Only when nothing bound at all: a restart closes every session, so one interface
                 // that will not bind must not restart the ones that did, every five seconds.
-                if(refused[0]&&made.isEmpty())configuration="";}});
+                // Each try waits longer than the one before, up to a minute (RFC-0020, 15).
+                if(made.isEmpty())RETRY.failed(SystemClock.elapsedRealtime());else RETRY.reset();}});
         }});
         MAIN.removeCallbacks(NETWORK);MAIN.postDelayed(NETWORK,5000);
     }
+    private static final Backoff RETRY=new Backoff(5000,60000);
+    /** False while something is being built, and when a listener has stopped taking connections (RFC-0020, 11). */
+    private static boolean listening(){
+        if(starting)return true;
+        synchronized(SERVERS){for(WebServer s:SERVERS)if(!s.listening())return false;return !SERVERS.isEmpty();}
+    }
+    private static boolean starting;
     private static final Runnable NETWORK=new Runnable(){public void run(){if(wanted())reconcile();}};
     private interface Task<T>{T run()throws Exception;}
     private static <T>T ui(final Task<T> task)throws Exception {
@@ -279,7 +288,7 @@ final class WebAdmin {
             if(valid.containsKey("layouts")) {
                 try {WebImports.begin(app);prepareLayouts(LayoutBook.parse(valid.get("layouts")),sources);
                     if(!edit.commit())throw new IOException("Cannot save settings");WebImports.finish(app);
-                } catch(Exception failure){WebImports.recover(app);throw new Refused("The layout or its pictures could not be saved.");}
+                } catch(Exception|OutOfMemoryError failure){WebImports.recover(app);throw new Refused("The layout or its pictures could not be saved.");}
                 LayoutSkins.sweep(app,Settings.layouts(app));
             }else if(!edit.commit())throw new IOException("Cannot save settings");
             Settings.applyEffects(app,changed);

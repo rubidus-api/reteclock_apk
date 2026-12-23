@@ -419,6 +419,7 @@ public final class LayoutEditorActivity extends WebActivity {
                     lastX = x;
                     lastY = y;
                     moved = false;
+                    remembered = false;
                     downAt = System.currentTimeMillis();
                     getParent().requestDisallowInterceptTouchEvent(true);
                     invalidate();
@@ -490,6 +491,9 @@ public final class LayoutEditorActivity extends WebActivity {
             save();
         }
 
+        /** Whether this drag has its step in the undo list. */
+        private boolean remembered;
+
         private void drag(float dx, float dy) {
             LayoutBox box = boxes.get(selected);
             float[] was = rectOf(box);
@@ -497,7 +501,11 @@ public final class LayoutEditorActivity extends WebActivity {
                     ? com.reteclock.core.layout.ClockFace.resizeSquare(was, grabbed, dx, dy,
                             screenW(), screenH(), dp(8))
                     : Grab.apply(was, grabbed, dx, dy, screenW(), screenH(), dp(8));
-            remember();
+            // One step for the whole drag (RFC-0020, finding 17).
+            if (!remembered) {
+                remember();
+                remembered = true;
+            }
             boxes.set(selected, write(box, now));
             save();
         }
@@ -571,13 +579,11 @@ public final class LayoutEditorActivity extends WebActivity {
     }
 
     private void remember() {
-        // One step is one gesture, not one pixel: the list is only added to when a drag begins.
+        // One step is one gesture, not one pixel: a drag calls this once, as it begins.
         if (undo.size() > 20) {
             undo.remove(0);
         }
-        if (undo.isEmpty() || undo.get(undo.size() - 1) != boxes) {
-            undo.add(new ArrayList<LayoutBox>(boxes));
-        }
+        undo.add(new ArrayList<LayoutBox>(boxes));
     }
 
     /** The numbers, for a fingertip that is not precise enough — place and size, in per cent. */

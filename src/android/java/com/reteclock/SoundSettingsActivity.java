@@ -562,17 +562,10 @@ public class SoundSettingsActivity extends WebActivity {
     }
 
     private void importSound(Uri uri) {
-        byte[] content;
-        try {
-            content = readAll(uri, MAX_SOUND_BYTES);
-        } catch (IOException e) {
-            toast(getString(R.string.sound_failed));
-            return;
-        }
         FontLibrary library = Settings.sounds(this);
         String stored;
         try {
-            stored = library.add(displayName(uri), content);
+            stored = PickedFile.into(library, this, uri, displayName(uri), MAX_SOUND_BYTES);
         } catch (IOException e) {
             toast(getString(R.string.sound_failed));
             return;
@@ -1091,29 +1084,6 @@ public class SoundSettingsActivity extends WebActivity {
     }
 
     // ---- reading a picked file ------------------------------------------------------------
-
-    private byte[] readAll(Uri uri, int maxBytes) throws IOException {
-        InputStream in = getContentResolver().openInputStream(uri);
-        if (in == null) {
-            throw new IOException("cannot open " + uri);
-        }
-        try {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buffer = new byte[8192];
-            int read;
-            long total = 0;
-            while ((read = in.read(buffer)) != -1) {
-                total += read;
-                if (total > maxBytes) {
-                    throw new IOException("file larger than " + maxBytes + " bytes");
-                }
-                out.write(buffer, 0, read);
-            }
-            return out.toByteArray();
-        } finally {
-            in.close();
-        }
-    }
 
     /** The name the picker shows for this document, falling back to the tail of the URI. */
     private String displayName(Uri uri) {

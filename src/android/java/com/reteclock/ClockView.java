@@ -229,6 +229,8 @@ public class ClockView extends View {
     /** The sayings, read once from the app's own resources, and which one is showing. */
     private java.util.List<com.reteclock.core.Quotes.Saying> sayings;
     private int sayingAt = -1;
+    /** The day it was chosen for. */
+    private long sayingDay;
     private final android.graphics.RectF quoteArea = new android.graphics.RectF();
 
     /** How many months away from this one the calendar is being looked at. */
@@ -537,6 +539,9 @@ public class ClockView extends View {
         slideshow = null;
         textShow = null;
         slideVisible = false;
+        // Two screenfuls, for as long as a clock behind another page lives (RFC-0020, finding 5).
+        slideBitmap = null;
+        snapshot = null;
     }
 
     @Override
@@ -716,8 +721,12 @@ public class ClockView extends View {
         if (sayings.isEmpty()) {
             return;
         }
-        if (sayingAt < 0) {
-            sayingAt = com.reteclock.core.Quotes.forDay(today(), sayings.size());
+        // One a day, on a clock that is never left too (R57). One asked for by touch stays until the
+        // day changes.
+        long day = today();
+        if (sayingAt < 0 || day != sayingDay) {
+            sayingAt = com.reteclock.core.Quotes.forDay(day, sayings.size());
+            sayingDay = day;
         }
         String text = sayings.get(sayingAt).toString();
 
@@ -1327,7 +1336,7 @@ public class ClockView extends View {
         }
         slideBitmap.eraseColor(backgroundColor);
         drawFitted(new Canvas(slideBitmap), slide, lastFrameMs);
-        slide = null;
+        releaseSlide();
     }
 
     /**
@@ -1401,7 +1410,7 @@ public class ClockView extends View {
         // not be later, so a carried picture is decoded live rather than trusting a pack that was
         // baked from something else. It is one decode, and it is always the right one.
         java.io.File pack = carried(source) ? null
-                : PreparedImages.packFor(getContext(), source.getName(), preparedEdge);
+                : PreparedImages.packToPlay(getContext(), source.getName(), preparedEdge);
         // The step decides whether there is a baked file to look for at all: at the top one the
         // platform plays the file itself and nothing is baked (RFC-0011, step 4).
         return BackgroundImage.open(source, pack, Settings.imageQuality(getContext()));
@@ -1533,6 +1542,16 @@ public class ClockView extends View {
      * the same walk the background does. Nothing decodes: white text until the next turn.
      */
     private void advanceText(int index, long nowMs) {
+        // The picture already in the writing takes its turn again without being read again, as the
+        // background's does in advanceTo (RFC-0020, finding 9).
+        if (foreground != null && index == textShow.index()) {
+            textShow.begin(index,
+                    Slideshow.slideDurationMs(foreground.durationMs(), stillMs), nowMs);
+            return;
+        }
+        // Let go of before the next is opened: two pictures at once is what an old heap has no room for.
+        releaseForeground();
+        dropForegroundShader();
         for (int tried = 0; tried < textSlides.size(); tried++) {
             int at = (index + tried) % textSlides.size();
             BackgroundImage decoded = openSlide(textSlides.get(at));
@@ -1540,21 +1559,17 @@ public class ClockView extends View {
                 android.util.Log.d(LOG, "text fill takes slide " + at
                         + ", animated=" + decoded.animated()
                         + ", prepared frames=" + decoded.preparedFrames());
-                releaseForeground();
                 // Its own buffer, settled before anything is drawn — the same offscreen path the
                 // background takes, so a live Movie in the glyphs costs no more than in the sky.
                 decoded.attachTo(this);
-            decoded.prepareFrames(getWidth(), getHeight());
+                decoded.prepareFrames(getWidth(), getHeight());
                 foreground = decoded;
-                dropForegroundShader();
                 textShow.begin(at,
                         Slideshow.slideDurationMs(decoded.durationMs(), stillMs), nowMs);
                 updateLayerType();
                 return;
             }
         }
-        releaseForeground();
-        dropForegroundShader();
         textShow.begin(index, stillMs, nowMs);
         updateLayerType();
     }
@@ -1583,7 +1598,7 @@ public class ClockView extends View {
                 // only case where the view still needs a software layer.
                 source = ownForegroundFrame(frameMs);
                 if (source == null) {
-                    foreground = null;
+                    releaseForeground();
                     foregroundShader = null;
                     updateLayerType();
                     return;
@@ -1604,7 +1619,7 @@ public class ClockView extends View {
             Bitmap source = foreground.still();
             if (source == null) {
                 // A prepared file whose frame could not be read: plain text, not a crash.
-                foreground = null;
+                releaseForeground();
                 updateLayerType();
                 return;
             }
@@ -1620,7 +1635,7 @@ public class ClockView extends View {
             // the image, which draws letters with nothing inside them. Invisible text is never the
             // better answer: give the fill up and let the clock draw in its own colour.
             if (place == null || place.scaleX <= 0f || place.scaleY <= 0f) {
-                foreground = null;
+                releaseForeground();
                 dropForegroundShader();
                 updateLayerType();
                 return;

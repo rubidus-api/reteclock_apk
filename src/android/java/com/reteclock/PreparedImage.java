@@ -127,15 +127,14 @@ final class PreparedImage {
             if (pack.isEncoded()) {
                 int length = pack.frameBytes(wanted);
                 file.readFully(encoded, 0, length);
-                Bitmap decoded = android.graphics.BitmapFactory.decodeByteArray(
-                        encoded, 0, length);
+                Bitmap decoded = decode(length);
                 if (decoded == null) {
                     return loaded < 0 ? null : frame;
                 }
                 // The frame before it is let go here rather than at the next allocation: on a phone
                 // with a small heap, holding two screen-sized bitmaps for an instant is the
                 // difference between playing and stopping.
-                if (frame != null) {
+                if (frame != null && frame != decoded) {
                     frame.recycle();
                 }
                 frame = decoded;
@@ -149,8 +148,39 @@ final class PreparedImage {
         } catch (IOException e) {
             // A file that goes away underneath us leaves the picture as it was.
         } catch (RuntimeException e) {
+        } catch (OutOfMemoryError e) {
+            // No room for this frame: the one before it stays up (RFC-0020, finding 4).
         }
         return loaded < 0 ? null : frame;
+    }
+
+    /** False once the platform has refused to decode one frame over another. */
+    private boolean reuse = android.os.Build.VERSION.SDK_INT >= 19;
+
+    /**
+     * The next encoded frame, into the bitmap the last one was in where the platform can: a clock
+     * plays this for weeks, and a new screenful for every frame is what fragments a small heap.
+     * Before API 19 only a few formats could do it, so there each frame is a bitmap of its own.
+     */
+    private Bitmap decode(int length) {
+        if (reuse) {
+            android.graphics.BitmapFactory.Options options =
+                    new android.graphics.BitmapFactory.Options();
+            options.inMutable = true;
+            options.inSampleSize = 1;
+            options.inBitmap = frame;
+            try {
+                Bitmap decoded = android.graphics.BitmapFactory.decodeByteArray(
+                        encoded, 0, length, options);
+                if (decoded != null) {
+                    return decoded;
+                }
+            } catch (IllegalArgumentException refused) {
+                // Decoded on its own below, and from here on.
+            }
+            reuse = false;
+        }
+        return android.graphics.BitmapFactory.decodeByteArray(encoded, 0, length);
     }
 
     void release() {

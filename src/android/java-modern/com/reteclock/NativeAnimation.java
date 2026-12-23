@@ -32,7 +32,12 @@ final class NativeAnimation {
     }
 
     /**
-     * Opens a picture for the platform to play, or returns null for one it will not have.
+     * Opens a moving picture for the platform to play, or returns null for one it will not have.
+     *
+     * A still is one it will not have: the platform hands it back as a hardware bitmap, and the
+     * clock draws stills into a bitmap of its own, on a software canvas, which refuses those with an
+     * exception (RFC-0020, finding 3). The ordinary path draws it. The header alone says which it
+     * is, so the still is asked for at one pixel and thrown away.
      *
      * Null rather than an exception because that is what the caller already does with every other
      * unreadable picture: a background that goes bad is a black screen, not a crash.
@@ -42,14 +47,24 @@ final class NativeAnimation {
             return null;
         }
         try {
-            Drawable drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(file));
-            if (drawable instanceof AnimatedImageDrawable) {
-                AnimatedImageDrawable moving = (AnimatedImageDrawable) drawable;
-                // Left to repeat for ever: a background is a background, and the slideshow decides
-                // when this picture's turn is over.
-                moving.setRepeatCount(AnimatedImageDrawable.REPEAT_INFINITE);
-                moving.start();
+            Drawable drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(file),
+                    new ImageDecoder.OnHeaderDecodedListener() {
+                        @Override
+                        public void onHeaderDecoded(ImageDecoder decoder,
+                                ImageDecoder.ImageInfo info, ImageDecoder.Source source) {
+                            if (!info.isAnimated()) {
+                                decoder.setTargetSize(1, 1);
+                            }
+                        }
+                    });
+            if (!(drawable instanceof AnimatedImageDrawable)) {
+                return null;
             }
+            AnimatedImageDrawable moving = (AnimatedImageDrawable) drawable;
+            // Left to repeat for ever: a background is a background, and the slideshow decides
+            // when this picture's turn is over.
+            moving.setRepeatCount(AnimatedImageDrawable.REPEAT_INFINITE);
+            moving.start();
             return drawable;
         } catch (Exception e) {
             return null;

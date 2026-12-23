@@ -2,7 +2,6 @@ package com.reteclock;
 
 import android.app.Activity;
 import android.app.Dialog;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Build;
@@ -74,10 +73,9 @@ public class WakeCardActivity extends Activity {
             public void unanswered() {
                 send(WakeRingService.ACTION_UNANSWERED);
             }
-        });
-        card.setOnDismissListener(new DialogInterface.OnDismissListener() {
+        }, new Runnable() {
             @Override
-            public void onDismiss(DialogInterface d) {
+            public void run() {
                 finish();
             }
         });

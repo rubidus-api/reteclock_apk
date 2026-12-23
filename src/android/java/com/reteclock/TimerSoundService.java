@@ -129,11 +129,40 @@ public class TimerSoundService extends Service implements TimerView.CueSink {
 
     /** Whether an instance is alive in this process; a stop must still reach it. */
     private static boolean running;
+    /** The instance alive, for a tap on the clock; null when there is none. */
+    private static TimerSoundService alive;
+    /** The latest start this has been given; only that one may be stopped (RFC-0020, 18). */
+    private int lastStart;
+    /** When the sound being played began. */
+    private long soundSinceMs;
+    /** A sound shorter than this is a tick, not something to reach out and stop. */
+    private static final long TICK_MS = 1_500L;
+    /** When the finish was played, for a sound that would repeat for ever. */
+    private long finishedAtMs;
+
+    /**
+     * A tap on the clock: whatever sound the timer is playing stops, and the run goes on. Whether
+     * there was one to stop. A tap that stops a sound does nothing else, so one that has only just
+     * begun is left alone unless it is the finish: with a tick every second no tap would open the
+     * menu again.
+     */
+    static boolean silence() {
+        if (alive == null || !alive.player.isPlaying()) {
+            return false;
+        }
+        if (!alive.finishing
+                && SystemClock.elapsedRealtime() - alive.soundSinceMs < TICK_MS) {
+            return false;
+        }
+        alive.player.fadeOutAndStop();
+        return true;
+    }
 
     @Override
     public void onCreate() {
         super.onCreate();
         running = true;
+        alive = this;
         tones = new TimerSounds(this);
         PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
         if (power != null) {
@@ -148,6 +177,7 @@ public class TimerSoundService extends Service implements TimerView.CueSink {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        lastStart = startId;
         String action = intent == null ? null : intent.getAction();
         long now = SystemClock.elapsedRealtime();
         if (run == null) {
@@ -247,6 +277,7 @@ public class TimerSoundService extends Service implements TimerView.CueSink {
         }
         if (run.finishedAt(now)) {
             finishing = true;
+            finishedAtMs = now;
             cancelAlarm();
             if (hasFinish(cues)) {
                 showFinished();
@@ -295,7 +326,11 @@ public class TimerSoundService extends Service implements TimerView.CueSink {
     private final Runnable finishWhenQuiet = new Runnable() {
         @Override
         public void run() {
-            if (player.isPlaying() && finishing) {
+            // A sound set to repeat never ends by itself: after a minute it is ended, as a bell
+            // nobody answers is. One that plays once is left to its own end (RFC-0020, finding 8).
+            boolean forEver = player.repeats()
+                    && SystemClock.elapsedRealtime() - finishedAtMs >= FINISH_GRACE_MS;
+            if (player.isPlaying() && finishing && !forEver) {
                 handler.postDelayed(this, 1000L);
                 return;
             }
@@ -382,12 +417,15 @@ public class TimerSoundService extends Service implements TimerView.CueSink {
         cancelAlarm();
         release();
         stopForeground(true);
-        stopSelf();
+        stopSelf(lastStart);
     }
 
     @Override
     public void onDestroy() {
         running = false;
+        if (alive == this) {
+            alive = null;
+        }
         handler.removeCallbacksAndMessages(null);
         player.stopNow();
         if (voice != null) {
@@ -426,8 +464,7 @@ public class TimerSoundService extends Service implements TimerView.CueSink {
                 // An alarm clock: exempt from Doze and let through by the battery savers. The
                 // status bar shows it while a timer runs (owner, 2026-10-22).
                 PendingIntent show = PendingIntent.getActivity(this, REQUEST_SHOW,
-                        new Intent(this, ClockActivity.class).addFlags(
-                                Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                        ClockActivity.intent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                         PendingIntent.FLAG_UPDATE_CURRENT);
                 WakeApi21.setAlarmClock(alarms, at, operation, show);
             } else if (Build.VERSION.SDK_INT >= 19) {
@@ -464,6 +501,7 @@ public class TimerSoundService extends Service implements TimerView.CueSink {
     @Override
     public void sound(String name, Tones.Note[] fallback) {
         CueSound.play(this, player, tones, name, fallback);
+        soundSinceMs = SystemClock.elapsedRealtime();
     }
 
     @Override
@@ -556,8 +594,7 @@ public class TimerSoundService extends Service implements TimerView.CueSink {
 
     private PendingIntent openClock() {
         return PendingIntent.getActivity(this, 20,
-                new Intent(this, ClockActivity.class).addFlags(
-                        Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                ClockActivity.intent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT);
     }
 

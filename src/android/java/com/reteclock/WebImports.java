@@ -14,7 +14,7 @@ final class WebImports {
     private WebImports() {}
     static void discardAbandoned(Context c) {
         File[] files=c.getCacheDir().listFiles();
-        if(files!=null)for(File f:files)if(f.getName().startsWith("web-upload-")||f.getName().startsWith("web-request-"))remove(f);
+        if(files!=null)for(File f:files)if(f.getName().startsWith("web-upload-")||f.getName().startsWith("web-request-")||f.getName().startsWith(PickedFile.PREFIX))remove(f);
     }
     static File work(Context c)throws IOException {
         File f=new File(c.getCacheDir(),"web-upload-"+UUID.randomUUID().toString());
@@ -27,7 +27,7 @@ final class WebImports {
             OutputStream out=new FileOutputStream(upload);byte[] b=new byte[8192];long total=0;int n;
             try{while((n=raw.read(b))!=-1){if(n==0)continue;total+=n;if(total>WebHttp.UPLOAD_LIMIT)throw new IOException("Upload too large");out.write(b,0,n);}}finally{out.close();}
             SettingsPackage.Preview p=preview(c,work,upload,null,null);p.work=work;return p;
-        }catch(IOException e){remove(work);throw e;}catch(RuntimeException e){remove(work);throw new Refused("This is not a settings file or a package this app can read.");}
+        }catch(IOException e){remove(work);throw e;}catch(OutOfMemoryError e){remove(work);throw new Refused("This file needs more memory than this device has.");}catch(RuntimeException e){remove(work);throw new Refused("This is not a settings file or a package this app can read.");}
     }
     static SettingsPackage.Preview preview(Context c,File work,File upload,String kind,String name)throws IOException {
         File normalized=new File(work,"normalized.zip");boolean zip;
@@ -114,7 +114,7 @@ final class WebImports {
                     if("themes".equals(kind))files=new boolean[]{false,false,false};SettingsPackage.write(c,limited,sections,files);download="themes".equals(kind)?"reteclock-themes.zip":"reteclock-settings.zip";type="application/zip";}
             }finally{limited.close();}
             WebServer.Response response=WebServer.Response.file(type,output,download);response.cleanup=new Runnable(){public void run(){remove(work);}};return response;
-        }catch(Exception e){remove(work);throw e;}
+        }catch(Exception|OutOfMemoryError e){remove(work);throw e;}
     }
     private static void emptyZip(OutputStream out,String note)throws IOException {
         ZipOutputStream zip=new ZipOutputStream(out);zip.putNextEntry(new ZipEntry("README.txt"));zip.write(note.getBytes("UTF-8"));zip.closeEntry();zip.finish();
@@ -137,7 +137,9 @@ final class WebImports {
             Map<String,String> changed=new HashMap<String,String>();for(Map.Entry<String,String> e:carried.entrySet())if(!actual.containsKey(e.getKey())||!actual.get(e.getKey()).equals(String.valueOf(before.get(e.getKey()))))changed.put(e.getKey(),actual.containsKey(e.getKey())?actual.get(e.getKey()):e.getValue());
             Settings.applyEffects(c,changed);
             finish(c);return result;
-        }catch(Exception failure){
+        }catch(Exception|OutOfMemoryError failure){
+            // Out of memory is a failed import too: left in the journal, it would be undone at the next
+            // start, together with everything done since (RFC-0020, 1).
             String why=failure instanceof Refused?failure.getMessage()+" ":"";
             throw new IllegalArgumentException(recover(c)?why+"Nothing was imported; the settings are as they were."
                     :why+"The import failed and could not be undone automatically; check the settings.");
@@ -186,7 +188,7 @@ final class WebImports {
             for(Object[] row:rows){String key=(String)row[0];Object v=row[2];if(v instanceof Boolean)edit.putBoolean(key,(Boolean)v);else if(v instanceof Integer)edit.putInt(key,(Integer)v);else if(v instanceof Long)edit.putLong(key,(Long)v);else if(v instanceof Float)edit.putFloat(key,(Float)v);else edit.putString(key,(String)v);}
             if(edit.commit()){remove(journal);WakeBells.reconcile(c);}
             return true;
-        }catch(Exception unreadable){
+        }catch(Exception|OutOfMemoryError unreadable){
             File aside=new File(c.getFilesDir(),DAMAGED);remove(aside);
             if(!journal.renameTo(aside))remove(journal);
             return false;

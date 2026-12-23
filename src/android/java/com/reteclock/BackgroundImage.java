@@ -104,9 +104,8 @@ final class BackgroundImage {
                         + (NativeAnimation.isAnimated(drawable) ? " (moving)" : " (still)"));
                 return new BackgroundImage(null, null, null, drawable);
             }
-            android.util.Log.i("reteclock", "native picture refused: " + source.getName());
-            // The platform would not have it. Fall through rather than show nothing: the ordinary
-            // path reads more formats badly than this one reads well.
+            android.util.Log.i("reteclock", "native picture left to the ordinary path: " + source.getName());
+            // A still, or a file the platform would not have. The ordinary path draws both.
         }
         return open(source, pack);
     }

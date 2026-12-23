@@ -124,8 +124,12 @@ public class WakeRingService extends Service {
         player.setStream(AudioManager.STREAM_ALARM);
     }
 
+    /** The latest start this has been given; a newer one on its way is not stopped (RFC-0020, 18). */
+    private int lastStart;
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        lastStart = startId;
         String action = intent == null ? null : intent.getAction();
         if (ACTION_RING.equals(action)) {
             // Foreground first, whatever follows: Android 8 and up stop a service that was started to
@@ -277,7 +281,7 @@ public class WakeRingService extends Service {
         bell = null;
         WakeCardActivity.close();
         stopForeground(true);
-        stopSelf();
+        stopSelf(lastStart);
         release();
     }
 

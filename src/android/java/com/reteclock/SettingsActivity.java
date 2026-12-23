@@ -572,7 +572,7 @@ public class SettingsActivity extends WebActivity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        startActivity(new Intent(SettingsActivity.this, ClockActivity.class));
+                        startActivity(ClockActivity.intent(SettingsActivity.this));
                     }
                 });
     }
@@ -2127,18 +2127,10 @@ public class SettingsActivity extends WebActivity {
     /** Brings one picture in; {@code alone} decides whether it reports and redraws by itself. */
     private boolean importImage(Uri uri, boolean alone) {
         FontLibrary store = Settings.images(this);
-        byte[] content;
-        try {
-            content = readAll(uri, BackgroundImage.MAX_IMAGE_BYTES);
-        } catch (IOException e) {
-            if (alone) {
-                toast(getString(R.string.settings_font_failed));
-            }
-            return false;
-        }
         String stored;
         try {
-            stored = store.add(displayName(uri), content);
+            stored = PickedFile.into(store, this, uri, displayName(uri),
+                    BackgroundImage.MAX_IMAGE_BYTES);
         } catch (IOException e) {
             if (alone) {
                 toast(getString(R.string.settings_font_failed));
@@ -2406,18 +2398,10 @@ public class SettingsActivity extends WebActivity {
     }
 
     private void importFont(Uri uri) {
-        byte[] content;
-        try {
-            content = readAll(uri, MAX_FONT_BYTES);
-        } catch (IOException e) {
-            toast(getString(R.string.settings_font_failed));
-            return;
-        }
-
         FontLibrary library = Settings.fonts(this);
         String stored;
         try {
-            stored = library.add(displayName(uri), content);
+            stored = PickedFile.into(library, this, uri, displayName(uri), MAX_FONT_BYTES);
         } catch (IOException e) {
             toast(getString(R.string.settings_font_failed));
             return;
@@ -2452,29 +2436,8 @@ public class SettingsActivity extends WebActivity {
             return loaded != null && !loaded.equals(Typeface.DEFAULT);
         } catch (RuntimeException e) {
             return false;
-        }
-    }
-
-    private byte[] readAll(Uri uri, int maxBytes) throws IOException {
-        InputStream in = getContentResolver().openInputStream(uri);
-        if (in == null) {
-            throw new IOException("cannot open " + uri);
-        }
-        try {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buffer = new byte[8192];
-            int read;
-            long total = 0;
-            while ((read = in.read(buffer)) != -1) {
-                total += read;
-                if (total > maxBytes) {
-                    throw new IOException("file larger than " + maxBytes + " bytes");
-                }
-                out.write(buffer, 0, read);
-            }
-            return out.toByteArray();
-        } finally {
-            in.close();
+        } catch (OutOfMemoryError e) {
+            return false;
         }
     }
 

@@ -135,17 +135,21 @@ public final class FontLibrary {
      * name, or null when the move fails.
      */
     public String absorb(File source) throws IOException {
+        return source == null ? null : absorb(source, source.getName());
+    }
+
+    /** As {@link #absorb(File)}, under a name of its own: a picked file staged as something else. */
+    public String absorb(File source, String suggestedName) throws IOException {
         if (source == null || !source.isFile()) {
             return null;
         }
         if (!dir.isDirectory() && !dir.mkdirs()) {
             throw new IOException("cannot create " + dir);
         }
-        byte[] content = readAll(source);
-        if (content == null) {
+        if (source.length() <= 0) {
             return null;
         }
-        String name = available(sanitise(source.getName()), content);
+        String name = available(sanitise(suggestedName), source);
         File target = new File(dir, name);
         if (target.isFile()) {
             // Already held, byte for byte; the source is now just a duplicate.
@@ -155,32 +159,6 @@ public final class FontLibrary {
             return null;
         }
         return name;
-    }
-
-    private static byte[] readAll(File file) {
-        try {
-            long length = file.length();
-            if (length <= 0 || length > Integer.MAX_VALUE) {
-                return null;
-            }
-            byte[] bytes = new byte[(int) length];
-            java.io.FileInputStream in = new java.io.FileInputStream(file);
-            try {
-                int offset = 0;
-                while (offset < bytes.length) {
-                    int read = in.read(bytes, offset, bytes.length - offset);
-                    if (read < 0) {
-                        return null;
-                    }
-                    offset += read;
-                }
-            } finally {
-                in.close();
-            }
-            return bytes;
-        } catch (IOException e) {
-            return null;
-        }
     }
 
     /**
@@ -256,7 +234,7 @@ public final class FontLibrary {
      * import therefore never overwrites anything: a taken name either matches (and is reused) or
      * is stepped past, the way a desktop file manager renames a colliding copy.
      */
-    private String available(String name, byte[] content) {
+    private String available(String name, Object content) {
         String stem = name;
         String extension = "";
         int dot = name.lastIndexOf('.');
@@ -267,11 +245,53 @@ public final class FontLibrary {
         for (int n = 1; n < 1000; n++) {
             String candidate = n == 1 ? name : stem + "-" + n + extension;
             File file = new File(dir, candidate);
-            if (!file.exists() || (file.isFile() && sameContent(file, content))) {
+            if (!file.exists() || (file.isFile() && same(file, content))) {
                 return candidate;
             }
         }
         throw new IllegalStateException("too many files named " + name);
+    }
+
+    private static boolean same(File file, Object content) {
+        return content instanceof File ? sameFile(file, (File) content)
+                : sameContent(file, (byte[]) content);
+    }
+
+    /**
+     * Whether two files hold the same bytes, read a piece at a time: a file may be 32 MB and an old
+     * phone's whole heap is not much more (RFC-0020, finding 1). The first difference ends it.
+     */
+    static boolean sameFile(File one, File other) {
+        if (one.length() != other.length()) {
+            return false;
+        }
+        try {
+            java.io.DataInputStream a = new java.io.DataInputStream(new java.io.FileInputStream(one));
+            try {
+                java.io.InputStream b = new java.io.FileInputStream(other);
+                try {
+                    byte[] left = new byte[8192];
+                    byte[] right = new byte[8192];
+                    int read;
+                    while ((read = b.read(right)) != -1) {
+                        a.readFully(left, 0, read);
+                        for (int i = 0; i < read; i++) {
+                            if (left[i] != right[i]) {
+                                return false;
+                            }
+                        }
+                    }
+                    return a.read() == -1;
+                } finally {
+                    b.close();
+                }
+            } finally {
+                a.close();
+            }
+        } catch (IOException e) {
+            // A file that cannot be read cannot be called the same file.
+            return false;
+        }
     }
 
     /**

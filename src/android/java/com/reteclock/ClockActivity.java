@@ -70,6 +70,25 @@ public class ClockActivity extends WebActivity {
     };
 
     /**
+     * The way to the clock from anywhere in the app: the one already in the task, with whatever was
+     * opened over it closed. Without CLEAR_TOP every press put another clock on top of the last, and
+     * each kept its pictures (RFC-0020, finding 5).
+     */
+    static Intent intent(android.content.Context context) {
+        return new Intent(context, ClockActivity.class).addFlags(
+                Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
+
+    /** The charger may start a clock that is already here; its flags follow in onResume. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent != null && intent.getBooleanExtra(EXTRA_DOCK, false)) {
+            setIntent(intent);
+        }
+    }
+
+    /**
      * Sends a home-screen tap to the settings when that is where it belongs.
      *
      * The button opens the clock (issue #39), which is what the app did before an unusable picture
@@ -482,9 +501,10 @@ public class ClockActivity extends WebActivity {
         int flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                 | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
                 | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON;
-        if (Settings.stayUnlocked(this)) {
+        if (Settings.stayUnlocked(this)
+                || (getIntent() != null && getIntent().getBooleanExtra(EXTRA_DOCK, false))) {
             getWindow().addFlags(flags);
-        } else if (getIntent() == null || !getIntent().getBooleanExtra(EXTRA_DOCK, false)) {
+        } else {
             getWindow().clearFlags(flags);
         }
     }
@@ -757,6 +777,10 @@ public class ClockActivity extends WebActivity {
         boolean stopped = bells.silence();
         if (cuePlayer.isPlaying()) {
             cuePlayer.fadeOutAndStop();
+            stopped = true;
+        }
+        // The timer's own sounds are the service's to play (R145), and to stop.
+        if (TimerSoundService.silence()) {
             stopped = true;
         }
         return stopped;

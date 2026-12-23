@@ -21,8 +21,8 @@ public class PowerConnectionReceiver extends BroadcastReceiver {
         if (!Settings.startWhenCharging(context)) {
             return;
         }
-        Intent clock = new Intent(context, ClockActivity.class);
-        clock.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent clock = ClockActivity.intent(context);
+        clock.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         clock.putExtra(ClockActivity.EXTRA_DOCK, true);
         try {
             context.startActivity(clock);

@@ -107,8 +107,12 @@ public class WebAdminService extends Service {
         }
     }
 
+    /** The latest start this has been given; a newer one on its way is not stopped (RFC-0020, 18). */
+    private int lastStart;
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        lastStart = startId;
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
             // As the Stop button on the page: the server is switched off, not only sent home.
             WebAdmin.account(this).edit().putBoolean("enabled", false).commit();
@@ -166,7 +170,7 @@ public class WebAdminService extends Service {
             foreground = false;
             stopForeground(true);
         }
-        stopSelf();
+        stopSelf(lastStart);
     }
 
     private void release() {

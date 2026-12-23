@@ -7,6 +7,7 @@ import android.graphics.Canvas;
 import android.graphics.Movie;
 import android.graphics.Paint;
 
+import com.reteclock.core.FrameLedger;
 import com.reteclock.core.FramePack;
 import com.reteclock.core.ImageLimits;
 
@@ -59,9 +60,6 @@ final class PreparedImages {
     /** How often the animation is sampled while baking. Faster than any GIF worth the name. */
     private static final int STEP_MS = 40;
 
-    /** A guard against a broken duration turning into an endless bake. */
-    private static final int MAX_FRAMES = 512;
-
     /** How large the throwaway frame used to look for holes is, and how many moments it looks at. */
     private static final int PROBE_EDGE = 96;
     private static final int PROBE_SAMPLES = 6;
@@ -90,14 +88,28 @@ final class PreparedImages {
      * refuses to improve (RFC-0011).
      */
     static File packFor(Context context, String imageName, int screenEdge, int step) {
-        return new File(dir(context), imageName + "." + screenEdge + "."
-                + com.reteclock.core.ImageQuality.tag(step) + ".pack");
+        return new File(dir(context),
+                com.reteclock.core.PackNames.of(imageName, screenEdge, step));
     }
 
-    /** The longer edge of this screen: one pack serves both orientations. */
+    /**
+     * What the clock plays: the file for this screen, or one made before the navigation bar was
+     * counted, until the settings make a new one (RFC-0020, finding 10).
+     */
+    static File packToPlay(Context context, String imageName, int screenEdge) {
+        String name = com.reteclock.core.PackNames.playable(dir(context).list(), imageName,
+                screenEdge, Settings.imageQuality(context));
+        return name == null ? packFor(context, imageName, screenEdge)
+                : new File(dir(context), name);
+    }
+
+    /**
+     * The longer edge of this screen: one pack serves both orientations. The whole screen, with
+     * the navigation bar: without it the edge was shorter lying down than standing up, and the
+     * clock looked for a file nobody had made (RFC-0020, finding 10).
+     */
     static int screenEdge(Context context) {
-        android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
-        return Math.max(metrics.widthPixels, metrics.heightPixels);
+        return FullScreen.longEdge(context);
     }
 
     /** How much disk one image's prepared file takes, or zero when it has none. */
@@ -132,6 +144,17 @@ final class PreparedImages {
      * wrong": a picture reduced to two frames, or to a quarter of its size, says so here.
      */
     static String describe(File pack) {
+        FramePack parsed = whole(pack);
+        return parsed == null ? null
+                : parsed.frameCount() + "f " + parsed.width() + "\u00d7" + parsed.height();
+    }
+
+    /**
+     * The header of a prepared file that holds every frame it names, or null. One that names more
+     * was made before 0.67.0 out of a very long animation; the clock refuses it, so it is made again
+     * (RFC-0020, finding 14).
+     */
+    private static FramePack whole(File pack) {
         if (pack == null || !pack.isFile()) {
             return null;
         }
@@ -149,10 +172,7 @@ final class PreparedImages {
             System.arraycopy(fixed, 0, header, 0, fixed.length);
             file.readFully(header, fixed.length, header.length - fixed.length);
             FramePack parsed = FramePack.parse(header);
-            if (parsed == null) {
-                return null;
-            }
-            return parsed.frameCount() + "f " + parsed.width() + "\u00d7" + parsed.height();
+            return parsed == null || file.length() < parsed.totalBytes() ? null : parsed;
         } catch (IOException e) {
             return null;
         } catch (RuntimeException e) {
@@ -188,6 +208,12 @@ final class PreparedImages {
         com.reteclock.core.ImageRoles.Lists roles = Settings.roles(context);
         Set<String> inUse = new HashSet<String>(roles.background);
         inUse.addAll(roles.text);
+        if (com.reteclock.core.ImageQuality.playsOriginal(step,
+                android.os.Build.VERSION.SDK_INT)) {
+            // The platform plays the file itself there, and a still is decoded as it comes: a
+            // prepared file would only take room, so what there is goes (RFC-0020, finding 13).
+            inUse.clear();
+        }
         Set<String> wanted = new HashSet<String>();
         int baked = 0;
         for (com.reteclock.core.FontLibrary.Entry entry : pool.list()) {
@@ -202,7 +228,8 @@ final class PreparedImages {
             }
             File pack = packFor(context, entry.name, edge, step);
             wanted.add(pack.getName());
-            if (pack.isFile() && pack.lastModified() >= source.lastModified()) {
+            if (pack.isFile() && pack.lastModified() >= source.lastModified()
+                    && whole(pack) != null) {
                 continue;
             }
             if (prepare(source, pack, edge, step)) {
@@ -283,26 +310,34 @@ final class PreparedImages {
         // holes", and a hole survives being made smaller.
         int format = composedFormat(movie, bytes);
 
-        Walk walk = walk(movie, temp, toScreen, format, step);
+        Walk walk = walk(movie, temp, toScreen, format, step,
+                com.reteclock.core.ImageQuality.sampleMs(step));
         if (walk == null) {
             return false;
         }
-        if (!walk.wholeThing) {
-            float toBudget = FramePack.planScale(Math.round(movie.width() * toScreen),
-                    Math.round(movie.height() * toScreen), walk.frames.size(), format,
-                    com.reteclock.core.ImageQuality.budgetBytes(step));
-            walk = walk(movie, temp, toScreen * toBudget, format, step);
+        if (!walk.ledger.whole()) {
+            long budget = com.reteclock.core.ImageQuality.budgetBytes(step);
+            int found = walk.ledger.total();
+            // Too many frames is answered by looking less often, too many bytes by a smaller
+            // picture; an animation may need either or both.
+            float toBudget = walk.ledger.totalBytes() <= budget ? 1f
+                    : FramePack.planScale(Math.round(movie.width() * toScreen),
+                            Math.round(movie.height() * toScreen),
+                            Math.min(found, FrameLedger.MAX_FRAMES), format, budget);
+            walk = walk(movie, temp, toScreen * toBudget, format, step,
+                    FrameLedger.sampleMs(com.reteclock.core.ImageQuality.sampleMs(step),
+                            movie.duration(), found));
             if (walk == null) {
                 return false;
             }
         }
-        if (walk.frames.isEmpty()) {
+        if (walk.ledger.ends().isEmpty()) {
             return false;
         }
         // Whatever the sampling reached, the last frame holds to the end of the animation.
-        walk.frames.set(walk.frames.size() - 1,
-                Math.max(movie.duration(), walk.frames.get(walk.frames.size() - 1)));
-        return finish(temp, walk.width, walk.height, walk.format, walk.frames, walk.lengths);
+        walk.ledger.holdToEnd(movie.duration());
+        return finish(temp, walk.width, walk.height, walk.format, walk.ledger.ends(),
+                walk.ledger.lengths());
     }
 
     /**
@@ -367,22 +402,16 @@ final class PreparedImages {
     private static final class Walk {
         final int width;
         final int height;
-        final java.util.ArrayList<Integer> frames;
-        /** How long each frame is on disc: the same for raw pixels, its own for an encoded one. */
-        final java.util.ArrayList<Integer> lengths;
+        /** The frames written, how long each is on disc, and how many there were in all. */
+        final FrameLedger ledger;
         /** What was actually written — encoding may fall back to raw on a platform without it. */
         final int format;
-        /** Whether the whole animation fitted, or the budget cut it short. */
-        final boolean wholeThing;
 
-        Walk(int width, int height, java.util.ArrayList<Integer> frames,
-                java.util.ArrayList<Integer> lengths, int format, boolean wholeThing) {
+        Walk(int width, int height, FrameLedger ledger, int format) {
             this.width = width;
             this.height = height;
-            this.frames = frames;
-            this.lengths = lengths;
+            this.ledger = ledger;
             this.format = format;
-            this.wholeThing = wholeThing;
         }
     }
 
@@ -392,7 +421,8 @@ final class PreparedImages {
      * for half a second becomes one frame lasting half a second — smaller on disk, and one read
      * rather than twelve when it plays.
      */
-    private static Walk walk(Movie movie, File temp, float scale, int format, int step) {
+    private static Walk walk(Movie movie, File temp, float scale, int format, int step,
+            int sampleMs) {
         int duration = movie.duration();
         int width = Math.max(1, Math.round(movie.width() * scale));
         int height = Math.max(1, Math.round(movie.height() * scale));
@@ -404,18 +434,15 @@ final class PreparedImages {
                 && android.os.Build.VERSION.SDK_INT >= com.reteclock.core.ImageQuality.WEBP_SINCE;
         int stored = encode ? FramePack.ENCODED : format;
         long budget = com.reteclock.core.ImageQuality.budgetBytes(step);
-        int sampleMs = com.reteclock.core.ImageQuality.sampleMs(step);
         long frameBytes = (long) width * height * FramePack.bytesPerPixel(format);
         // An encoded frame is nothing like a raw one in size, so the room it leaves cannot be
         // divided out beforehand. The budget is watched as the bytes are written instead.
-        int room = encode ? MAX_FRAMES
-                : (int) Math.max(1, Math.min(MAX_FRAMES, budget / frameBytes));
+        int room = encode ? FrameLedger.MAX_FRAMES
+                : (int) Math.max(1, Math.min(FrameLedger.MAX_FRAMES, budget / frameBytes));
 
         Bitmap frame = null;
         OutputStream data = null;
-        java.util.ArrayList<Integer> ends = new java.util.ArrayList<Integer>();
-        java.util.ArrayList<Integer> lengths = new java.util.ArrayList<Integer>();
-        boolean wholeThing = true;
+        FrameLedger ledger = new FrameLedger(room, budget);
         try {
             frame = Bitmap.createBitmap(width, height,
                     alpha ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565);
@@ -425,7 +452,6 @@ final class PreparedImages {
             ByteBuffer buffer = ByteBuffer.allocate((int) frameBytes);
             byte[] previous = null;
             data = new BufferedOutputStream(new FileOutputStream(temp), 32 * 1024);
-            long written = 0L;
 
             for (int at = 0; at < duration; at += sampleMs) {
                 // An opaque pack has nothing behind it, so black is as good a floor as any; one
@@ -438,26 +464,18 @@ final class PreparedImages {
                 byte[] pixels = buffer.array();
                 int end = Math.min(duration, at + sampleMs);
                 if (previous != null && java.util.Arrays.equals(previous, pixels)) {
-                    ends.set(ends.size() - 1, end);
+                    ledger.hold(end);
                     continue;
                 }
                 byte[] body = encode ? encodeFrame(frame, alpha) : pixels;
                 if (body == null) {
                     return null;          // the platform said it could encode and then could not
                 }
-                if (ends.size() >= room || written + body.length > budget) {
-                    // Out of budget at this size. Keep walking to learn the true frame count, but
-                    // write nothing more; the caller will come back at a size that fits.
-                    wholeThing = false;
-                    ends.add(end);
-                    lengths.add(Integer.valueOf(body.length));
-                    previous = pixels.clone();
-                    continue;
+                // Out of budget at this size, the walk goes on to learn the true frame count but
+                // writes nothing more; the caller will come back at a size that fits.
+                if (ledger.add(end, body.length)) {
+                    data.write(body);
                 }
-                data.write(body);
-                written += body.length;
-                ends.add(end);
-                lengths.add(Integer.valueOf(body.length));
                 previous = pixels.clone();
             }
             data.flush();
@@ -471,12 +489,7 @@ final class PreparedImages {
                 frame.recycle();
             }
         }
-        // Only the frames that were written count; the rest were walked to learn how many there
-        // are. The two lists are trimmed together so a length always belongs to a frame.
-        while (!wholeThing && lengths.size() > ends.size()) {
-            lengths.remove(lengths.size() - 1);
-        }
-        return new Walk(width, height, ends, lengths, stored, wholeThing);
+        return new Walk(width, height, ledger, stored);
     }
 
     /**

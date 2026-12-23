@@ -187,6 +187,35 @@ public class TimerSettingsActivity extends WebActivity {
     }
 
     /**
+     * Renaming a sound on the sounds page renames it in the presets too. The list here is read again,
+     * or the next edit would write the old names back (RFC-0020, finding 2).
+     */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        readAgain();
+    }
+
+    /** The browser saved something while this screen shows; the same applies. */
+    @Override
+    void webSettingsChanged() {
+        super.webSettingsChanged();
+        readAgain();
+    }
+
+    private void readAgain() {
+        List<TimerPreset> stored = Settings.timerPresets(this);
+        if (!com.reteclock.core.TimerPresets.toText(stored)
+                .equals(com.reteclock.core.TimerPresets.toText(presets))) {
+            presets = new ArrayList<TimerPreset>(stored);
+            if (openPreset >= presets.size()) {
+                openPreset = -1;
+            }
+            rebuildPresets();
+        }
+    }
+
+    /**
      * Puts the starter presets back, and nothing else.
      *
      * The chosen preset goes back to the first one because the positions have all changed underneath
