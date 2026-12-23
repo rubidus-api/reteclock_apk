@@ -27,6 +27,30 @@
   line-height: var(--lh-code); border: 1px solid var(--line); background: var(--code-bg, transparent); }
 .home-foot { margin-top: 2rem; padding-top: .8rem; border-top: 1px solid var(--line); color: var(--muted);
   font-family: var(--ff-sans); font-size: var(--fs-small); line-height: var(--lh-ui); }
+.group-note { color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-body); margin: -.2rem 0 .8rem; }
+.proj-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1.2rem; }
+.proj-card { border: 1px solid var(--line); border-radius: 4px; padding: .85rem 1rem; background: var(--box-bg, transparent);
+  display: flex; flex-direction: column; gap: .45rem; }
+.proj-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem; }
+.proj-head h3 { font-size: var(--fs-h4); line-height: var(--lh-head); margin: 0; border-bottom: 0; padding-bottom: 0; }
+.proj-head h3 a { color: var(--link); text-decoration: none; }
+.proj-head h3 a:hover { text-decoration: underline; }
+.proj-ver { font-family: var(--ff-mono); font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
+.proj-lead { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); }
+.proj-card .links { padding-top: .2rem; gap: .35rem .45rem; }
+.proj-card .links a { padding: .22rem .55rem; font-size: var(--fs-small); }
+.proj-more { font-family: var(--ff-sans); font-size: var(--fs-small); color: var(--muted); margin-top: .15rem; }
+.proj-more summary { cursor: pointer; color: var(--link); }
+.proj-more p { margin: .35rem 0 0; line-height: var(--lh-body); }
+.proj-more a { color: var(--link); }
 :lang(ko) .home-main { word-break: keep-all; overflow-wrap: anywhere; }
-@media (max-width: 640px) { :root:not([data-layout="desktop"]) .features { grid-template-columns: minmax(0, 1fr); } }
-:root[data-layout="mobile"] .features { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 900px) {
+  :root:not([data-layout="desktop"]) .bar .bar-nav.hub-groups { display: none; }
+}
+:root[data-layout="mobile"] .bar .bar-nav.hub-groups { display: none; }
+@media (max-width: 640px) {
+  :root:not([data-layout="desktop"]) .features { grid-template-columns: minmax(0, 1fr); }
+  :root:not([data-layout="desktop"]) .proj-grid { grid-template-columns: minmax(0, 1fr); }
+}
+:root[data-layout="mobile"] .features,
+:root[data-layout="mobile"] .proj-grid { grid-template-columns: minmax(0, 1fr); }
