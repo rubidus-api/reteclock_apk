@@ -1,10 +1,14 @@
 **한국어** | [English](README.md) — **reteclock v0.66.0** — [Pages](https://rubidus-api.github.io/reteclock_apk/) — [APK(Android 2.3+)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.66.0/reteclock-0.66.0.apk) · [ZIP(en)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.66.0/reteclock-manual-0.66.0-en-html.zip) · [ZIP(ko)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.66.0/reteclock-manual-0.66.0-ko-html.zip) · [PDF(en)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.66.0/reteclock-manual-0.66.0-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.66.0/reteclock-manual-0.66.0-ko.pdf) · [F-Droid](https://f-droid.org/packages/com.reteclock/)
 
-# <img src="src/android/res/drawable-xxxhdpi/ic_launcher.png" alt="" width="32" height="32" align="absmiddle"> ReteClock
+# ReteClock
 
-쓰지 않는 안드로이드 폰을 머리맡이나 책상의 시계로 쓸 수 있습니다. 멀리서도 보이는 숫자, 잠들 때 더 어두워지는 화면, 내가 따르는 달력을 인터넷 연결이나 계정 없이 한 기기에서 쓸 수 있습니다.
+<img src="docs/assets/icon.svg" alt="ReteClock 아이콘" width="128" height="128" align="right"> 쓰지 않는 안드로이드 폰을 머리맡이나 책상의 시계로 쓸 수 있습니다. 멀리서도 보이는 숫자, 잠들 때 더 어두워지는 화면, 내가 따르는 달력을 인터넷 연결이나 계정 없이 한 기기에서 쓸 수 있습니다.
 
 [홈페이지](https://rubidus-api.github.io/reteclock_apk/ko.html) · [사용 설명서](https://rubidus-api.github.io/reteclock_apk/ko/)
+
+## 배경
+
+쓰지 않는 안드로이드 폰을 머리맡이나 책상의 시계로 쓸 수 있습니다. 멀리서도 보이는 숫자, 잠들 때 더 어두워지는 화면, 내가 따르는 달력을 인터넷 연결이나 계정 없이 한 기기에서 쓸 수 있습니다.
 
 ## 설치와 첫 사용
 
@@ -43,7 +47,7 @@
 
 How-To Geek은 갤럭시 S8을 머리맡 시계로 바꾸는 과정에서 ReteClock과 번인 완화 기능을 소개했습니다. [소개 기사](https://www.howtogeek.com/old-android-phone-better-bedside-clock-than-smart-display/)
 
-## Special thanks to...
+## 감사의 말
 
 이 앱을 만들어 나가면서 많은 고마운 분들의 노력이 있었습니다.
 
@@ -58,6 +62,7 @@ How-To Geek은 갤럭시 S8을 머리맡 시계로 바꾸는 과정에서 ReteCl
 - **DreamsCaffeines** — 시각만 보이는 화면을 제안하고 AM/PM 표시가 잘리는 문제를 제보했습니다. [#31](https://github.com/rubidus-api/reteclock_apk/issues/31), [#35](https://github.com/rubidus-api/reteclock_apk/issues/35)
 - **Reiju** — 일·월·연도 순서로 날짜를 읽을 수 있도록 요청했습니다. [#37](https://github.com/rubidus-api/reteclock_apk/issues/37)
 
-## 라이선스
+## 저작권과 라이선스
 
+Copyright (c) 2026 rubidus <rubidus [at] gmail.com>.
 [MIT 라이선스](LICENSE)

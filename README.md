@@ -1,10 +1,14 @@
 [한국어](README.ko.md) | **English** — **reteclock v0.66.0** — [Pages](https://rubidus-api.github.io/reteclock_apk/) — [APK(Android 2.3+)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.66.0/reteclock-0.66.0.apk) · [ZIP(en)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.66.0/reteclock-manual-0.66.0-en-html.zip) · [ZIP(ko)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.66.0/reteclock-manual-0.66.0-ko-html.zip) · [PDF(en)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.66.0/reteclock-manual-0.66.0-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/reteclock_apk/releases/download/v0.66.0/reteclock-manual-0.66.0-ko.pdf) · [F-Droid](https://f-droid.org/packages/com.reteclock/)
 
-# <img src="src/android/res/drawable-xxxhdpi/ic_launcher.png" alt="" width="32" height="32" align="absmiddle"> ReteClock
+# ReteClock
 
-Turn a spare Android phone into a bedside or desk clock. Read large digits from across the room, dim the display at bedtime, and see the date in the calendar you use. The clock works offline and needs no account.
+<img src="docs/assets/icon.svg" alt="ReteClock icon" width="128" height="128" align="right"> Turn a spare Android phone into a bedside or desk clock. Read large digits from across the room, dim the display at bedtime, and see the date in the calendar you use. The clock works offline and needs no account.
 
 [Homepage](https://rubidus-api.github.io/reteclock_apk/) · [User manual](https://rubidus-api.github.io/reteclock_apk/en/)
+
+## Background
+
+Turn a spare Android phone into a bedside or desk clock. Read large digits from across the room, dim the display at bedtime, and see the date in the calendar you use. The clock works offline and needs no account.
 
 ## Install and try the clock
 
@@ -43,7 +47,7 @@ I do not follow a particular religion, but I know many good people who put their
 
 How-To Geek featured ReteClock and its burn-in protection while turning a Galaxy S8 into a bedside clock. [Read the article](https://www.howtogeek.com/old-android-phone-better-bedside-clock-than-smart-display/)
 
-## Special thanks to...
+## Special thanks
 
 Many people have put their effort into this app as it has grown.
 
@@ -58,6 +62,6 @@ Here are others who have contributed a great deal. My heartfelt thanks also go t
 - **DreamsCaffeines** — Suggested a time-only face and reported clipped AM/PM markers. [#31](https://github.com/rubidus-api/reteclock_apk/issues/31), [#35](https://github.com/rubidus-api/reteclock_apk/issues/35)
 - **Reiju** — Requested a day/month/year date format. [#37](https://github.com/rubidus-api/reteclock_apk/issues/37)
 
-## License
+## Copyright and license
 
 [MIT License](LICENSE)

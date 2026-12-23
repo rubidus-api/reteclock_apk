@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Generates every launcher icon the app ships: the legacy PNGs in src/android/res/drawable-*/, the
-adaptive icon's foreground and monochrome layers for API 26 and up, the 512x512 store icon, and the
-1024x500 feature graphic F-Droid shows at the top of the app page.
+adaptive icon's foreground and monochrome layers for API 26 and up, the 512x512 store icon, the
+1024x500 feature graphic F-Droid shows at the top of the app page, and docs/assets/icon.svg, the same
+icon as outlines for the READMEs, the home page and the manual's cover.
 
 The icon is drawn, not downloaded: a red rounded square carrying the name RETE across the top
 and the time 13:24 below it in seven-segment digits, so the launcher says both what the app is
@@ -16,7 +17,10 @@ the machine that runs this.
 Run this only when the icon design changes; the generated PNGs are part of the source tree, so a
 normal build needs no Python and no image library.
 
-Usage: python3 tools/make-icons.py
+Usage: python3 tools/make-icons.py [--svg | --check-svg]
+
+  --svg        write docs/assets/icon.svg only (needs fontTools as well as Pillow)
+  --check-svg  write nothing; exit 1 if docs/assets/icon.svg is not what this script draws
 """
 
 import os
@@ -102,6 +106,10 @@ FEATURE_GRAPHIC = os.path.join(
     ROOT, "fastlane", "metadata", "android", "en-US", "images", "featureGraphic.png"
 )
 FEATURE_SIZE = (1024, 500)
+
+# The icon the documents show. The lettering is outlines, so it needs no font where it is shown.
+SVG_ICON = os.path.join(ROOT, "docs", "assets", "icon.svg")
+SVG_SIDE = 1024
 
 # Drawn at 8x and downsampled, which keeps the small densities clean.
 SUPERSAMPLE = 8
@@ -355,6 +363,78 @@ def render_feature_graphic():
     return image.resize(FEATURE_SIZE, Image.LANCZOS)
 
 
+class SvgDraw:
+    """The few ImageDraw calls draw_face makes, kept as SVG shapes instead of pixels.
+
+    Measuring is left to Pillow, so the SVG and the PNGs are laid out by the same numbers.
+    """
+
+    def __init__(self):
+        self.measure = ImageDraw.Draw(Image.new("L", (1, 1)))
+        self.shapes = []
+
+    def textbbox(self, *args, **kwargs):
+        return self.measure.textbbox(*args, **kwargs)
+
+    def textlength(self, *args, **kwargs):
+        return self.measure.textlength(*args, **kwargs)
+
+    def polygon(self, points, fill):
+        self.shapes.append("M" + "L".join("%.1f %.1f" % p for p in points) + "Z")
+
+    def ellipse(self, box, fill):
+        left, top, right, bottom = box
+        rx, ry = (right - left) / 2, (bottom - top) / 2
+        self.shapes.append("M%.1f %.1fa%.1f %.1f 0 1 0 %.1f 0a%.1f %.1f 0 1 0 %.1f 0Z" % (
+            left, top + ry, rx, ry, right - left, rx, ry, left - right))
+
+    def text(self, xy, char, font, fill):
+        from fontTools.pens.svgPathPen import SVGPathPen
+        from fontTools.pens.transformPen import TransformPen
+        from fontTools.ttLib import TTFont
+
+        face = TTFont(font.path)
+        glyphs = face.getGlyphSet()
+        scale = font.size / face["head"].unitsPerEm
+        pen = SVGPathPen(glyphs, ntos=lambda v: "%.1f" % v)
+        # Pillow places text by the ascender; a font's y runs up and an SVG's runs down.
+        baseline = xy[1] + font.getmetrics()[0]
+        glyphs[face.getBestCmap()[ord(char)]].draw(
+            TransformPen(pen, (scale, 0, 0, -scale, xy[0], baseline)))
+        self.shapes.append(pen.getCommands())
+
+
+def svg_icon():
+    """The plain icon as an SVG document: the plate, and the lettering as one path."""
+    draw = SvgDraw()
+    draw_face(draw, (0, 0), SVG_SIDE, LETTERING)
+    colour = lambda rgba: "#%02x%02x%02x" % rgba[:3]
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d">\n' % (SVG_SIDE, SVG_SIDE)
+        + '<rect width="%d" height="%d" rx="%.1f" fill="%s"/>\n'
+        % (SVG_SIDE, SVG_SIDE, SVG_SIDE * PLATE_RADIUS, colour(PLATE))
+        + '<path fill="%s" d="%s"/>\n</svg>\n' % (colour(LETTERING), "\n".join(draw.shapes))
+    )
+
+
+def write_svg():
+    os.makedirs(os.path.dirname(SVG_ICON), exist_ok=True)
+    with open(SVG_ICON, "w", encoding="ascii", newline="\n") as out:
+        out.write(svg_icon())
+    print("wrote", os.path.relpath(SVG_ICON, ROOT))
+
+
+def check_svg():
+    try:
+        with open(SVG_ICON, encoding="ascii") as current:
+            same = current.read() == svg_icon()
+    except OSError:
+        same = False
+    if not same:
+        print("docs/assets/icon.svg is stale: run python3 tools/make-icons.py --svg", file=sys.stderr)
+    return 0 if same else 1
+
+
 def write(image, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     image.save(path, "PNG", optimize=True)
@@ -362,6 +442,14 @@ def write(image, path):
 
 
 def main():
+    if sys.argv[1:] == ["--check-svg"]:
+        return check_svg()
+    if sys.argv[1:] == ["--svg"]:
+        write_svg()
+        return 0
+    if sys.argv[1:]:
+        raise SystemExit(__doc__)
+
     for density, size in DENSITIES.items():
         write(render(size), os.path.join(RES, "drawable-" + density, "ic_launcher.png"))
 
@@ -378,6 +466,7 @@ def main():
 
     write(render(STORE_ICON_SIZE), STORE_ICON)
     write(render_feature_graphic(), FEATURE_GRAPHIC)
+    write_svg()
     return 0
 
 

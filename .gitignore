@@ -28,9 +28,10 @@
 /tools/*
 !/tools/make-icons.py
 
-# The screenshots the README embeds, and the F-Droid submission material.
+# The icon and the screenshots the README embeds, and the F-Droid submission material.
 !/docs/
 /docs/*
+!/docs/assets/
 !/docs/screenshots/
 !/docs/topics/
 !/docs/manual/

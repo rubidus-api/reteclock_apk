@@ -1,0 +1,1 @@
+The app works as in 0.66.0. The manual's PDF cover and the project's README now show the app icon.
