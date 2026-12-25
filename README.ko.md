@@ -43,7 +43,7 @@
 
 ## 문서와 빌드
 
-[온라인 설명서](https://rubidus-api.github.io/reteclock_apk/ko/) · [한국어 PDF](https://rubidus-api.github.io/reteclock_apk/manual/reteclock-ko.pdf) · [F-Droid 빌드 안내](docs/fdroid/README.md). JDK와 Android SDK를 준비한 뒤 `sh scripts/build.sh --unsigned`로 APK를 빌드합니다.
+[온라인 설명서](https://rubidus-api.github.io/reteclock_apk/ko/) · [한국어 PDF](https://github.com/rubidus-api/reteclock_apk/releases/latest) · [F-Droid 빌드 안내](docs/fdroid/README.md). JDK와 Android SDK를 준비한 뒤 `sh scripts/build.sh --unsigned`로 APK를 빌드합니다.
 
 How-To Geek은 갤럭시 S8을 머리맡 시계로 바꾸는 과정에서 ReteClock과 번인 완화 기능을 소개했습니다. [소개 기사](https://www.howtogeek.com/old-android-phone-better-bedside-clock-than-smart-display/)
 

@@ -43,7 +43,7 @@ I do not follow a particular religion, but I know many good people who put their
 
 ## Documentation and build
 
-[Online manual](https://rubidus-api.github.io/reteclock_apk/en/) · [English PDF](https://rubidus-api.github.io/reteclock_apk/manual/reteclock-en.pdf) · [F-Droid build notes](docs/fdroid/README.md). With a JDK and Android SDK installed, run `sh scripts/build.sh --unsigned` to build the APK.
+[Online manual](https://rubidus-api.github.io/reteclock_apk/en/) · [English PDF](https://github.com/rubidus-api/reteclock_apk/releases/latest) · [F-Droid build notes](docs/fdroid/README.md). With a JDK and Android SDK installed, run `sh scripts/build.sh --unsigned` to build the APK.
 
 How-To Geek featured ReteClock and its burn-in protection while turning a Galaxy S8 into a bedside clock. [Read the article](https://www.howtogeek.com/old-android-phone-better-bedside-clock-than-smart-display/)
 
